@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16151b">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Gloam — RP Engine</title>
+<style>
+:root{
+  --bg:#0f0e12; --panel:#16151b; --panel2:#1c1b22; --line:#2a2832; --text:#e6e1d8; --dim:#9a948a; --faint:#6b665f;
+  --accent:#c9a46a; --accent2:#8f6fb8; --danger:#c4615a; --ok:#7fae7a; --you:#7f9cc4;
+  --on-accent:#1a1408; --you-text:#cfd6df; --em:#e9dcc4; --err-text:#e6b3ae; --shadow:rgba(0,0,0,.4);
+  color-scheme:dark;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --story-font:var(--serif); --story-size:18px; --story-lh:1.72; --story-width:760px; --story-para:.85em; --ui-font:var(--sans); --ui-size:14px;
+}
+html[data-theme=dim]{--bg:#212229;--panel:#272830;--panel2:#2e3038;--line:#3a3c46;--text:#d6d2ca;--dim:#a39e95;--faint:#7f7a72;--you-text:#c9d0d9;--em:#e2d6bf}
+html[data-theme=light]{--bg:#f8f6f1;--panel:#efece5;--panel2:#e6e2d8;--line:#d9d3c7;--text:#27231e;--dim:#5c564c;--faint:#8b8478;--accent:#94661f;--accent2:#6d4e9c;--danger:#b0443c;--ok:#3d7a38;--you:#38639a;--on-accent:#fffaf0;--you-text:#2e3947;--em:#4d3a1f;--err-text:#8a2f28;--shadow:rgba(60,50,30,.15);color-scheme:light}
+html[data-theme=sepia]{--bg:#f4ead7;--panel:#ebdfc8;--panel2:#e2d4b9;--line:#d2c1a1;--text:#3a2e21;--dim:#6a5944;--faint:#958168;--accent:#93601c;--accent2:#6f4f8f;--danger:#a8443a;--ok:#4a7536;--you:#4a6688;--on-accent:#fff8ea;--you-text:#3a3633;--em:#5a3d1b;--err-text:#87322a;--shadow:rgba(80,60,30,.15);color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--ui-font);font-size:var(--ui-size)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--dim)}
+button.ghost:hover{color:var(--text);border-color:var(--line)}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%}
+textarea{resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);border:none;background:transparent}
+label{display:block;color:var(--dim);font-size:12px;margin:12px 0 5px;text-transform:uppercase;letter-spacing:.06em}
+.hint{color:var(--faint);font-size:12px;margin-top:4px;line-height:1.45}
+.row{display:flex;gap:8px;align-items:center}
+.grow{flex:1}
+#app{display:grid;grid-template-columns:230px 1fr;height:100vh}
+#app.with-side{grid-template-columns:230px 1fr 300px}
+nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:16px 16px 10px;font-family:var(--serif);font-size:22px;letter-spacing:.04em;color:var(--accent)}
+.brand small{display:block;font-family:var(--sans);font-size:11px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase}
+.navbtns{padding:0 10px;display:flex;flex-direction:column;gap:2px}
+.navbtns button{text-align:left;background:transparent;border:none;padding:7px 9px;color:var(--dim)}
+.navbtns button.on,.navbtns button:hover{background:var(--panel2);color:var(--text)}
+.navhead{padding:16px 16px 6px;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.1em;display:flex;justify-content:space-between;align-items:center}
+.storylist{overflow:auto;flex:1;padding:0 10px 12px}
+.storylist .s{padding:7px 9px;border-radius:7px;cursor:pointer;color:var(--dim)}
+.storylist .s:hover,.storylist .s.on{background:var(--panel2);color:var(--text)}
+.storylist .s small{display:block;color:var(--faint);font-size:11px;margin-top:1px}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.page{padding:28px 36px;overflow:auto;height:100%}
+.page h1{font-family:var(--serif);font-weight:normal;font-size:28px;margin:0 0 6px}
+.page .sub{color:var(--dim);margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.two{display:grid;grid-template-columns:220px 1fr;gap:18px;align-items:start}
+.list .it{padding:8px 10px;border-radius:7px;cursor:pointer;color:var(--dim);border:1px solid transparent}
+.list .it.on{background:var(--panel2);color:var(--text);border-color:var(--line)}
+.list .it:hover{color:var(--text)}
+/* story view */
+.storyhead{display:flex;align-items:center;gap:10px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
+.storyhead .title{font-family:var(--serif);font-size:19px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{background:transparent;border:1px solid var(--line);width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:8px}
+.iconbtn svg{width:17px;height:17px;stroke:var(--dim)}
+.iconbtn:hover svg{stroke:var(--accent)}
+#scroll{flex:1;overflow:auto;min-height:0;position:relative}
+#log{max-width:var(--story-width);margin:0 auto;padding:30px 28px 40px}
+.msg{position:relative;margin:0 0 26px;border-radius:8px;transition:background .6s}
+.msg.flash{background:rgba(201,164,106,.13)}
+.msg .who{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.msg .who .n{color:var(--faint)}
+.msg.model .prose{font-family:var(--story-font);font-size:var(--story-size);line-height:var(--story-lh);color:var(--text)}
+.msg.user{border-left:2px solid var(--you);padding:2px 0 2px 16px}
+.msg.user .who{color:var(--you)}
+.msg.user .prose{font-family:var(--story-font);font-size:calc(var(--story-size)*.92);line-height:var(--story-lh);color:var(--you-text)}
+.prose p{margin:0 0 var(--story-para)}
+.prose p:last-child{margin-bottom:0}
+.prose hr{border:none;text-align:center;margin:1.2em 0}
+.prose hr:after{content:"✦  ✦  ✦";color:var(--faint);font-size:12px;letter-spacing:.3em}
+.prose h3{font-size:1em;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:1em 0 .5em}
+.prose em{color:var(--em)}
+.tok{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:8px}
+.tok b{color:var(--dim);font-weight:normal}
+.tok .hit{color:var(--ok)} .tok .miss{color:var(--danger)}
+.acts{display:flex;gap:2px;margin-top:6px;opacity:0;transition:opacity .15s;flex-wrap:wrap}
+.msg:hover .acts,.msg.editing .acts{opacity:1}
+.acts button{background:transparent;border:none;color:var(--faint);font-size:12px;padding:3px 7px}
+.acts button:hover{color:var(--accent)}
+.swipe{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dim);letter-spacing:0;text-transform:none}
+.swipe button{background:transparent;border:none;padding:0 5px;color:var(--dim);font-size:14px}
+.swipe button:hover{color:var(--accent)}
+.err{background:rgba(196,97,90,.12);border:1px solid rgba(196,97,90,.4);color:var(--err-text);padding:10px 12px;border-radius:8px;margin-bottom:20px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.zbanner{border:1px dashed rgba(143,111,184,.5);background:rgba(143,111,184,.07);border-radius:10px;padding:12px 14px;color:var(--dim);font-size:13.5px;line-height:1.5;margin-bottom:26px}
+.zdiv{text-align:center;color:var(--accent2);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin:6px 0 22px}
+.msg.old{opacity:.55}
+.plan{border-color:rgba(201,164,106,.45)}
+.plan textarea{font-size:14px}
+.themeopt.on{border-color:var(--accent);color:var(--accent)}
+.navfoot{padding:10px;border-top:1px solid var(--line)}
+.navfoot button{width:100%;text-align:left;background:transparent;border:none;color:var(--dim);font-size:12.5px}
+.navfoot button:hover{color:var(--text);background:var(--panel2)}
+.navfoot button.warn{color:var(--accent)}
+.tag{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+.cursor:after{content:"▍";color:var(--accent);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0}}
+.composer{border-top:1px solid var(--line);background:var(--panel);padding:12px 22px}
+.composer .inner{max-width:var(--story-width);margin:0 auto}
+.composer textarea{min-height:76px;max-height:40vh;font-family:var(--story-font);font-size:calc(var(--story-size)*.9);background:var(--bg)}
+.composer .row{margin-top:8px}
+.kbd{font-family:var(--mono);font-size:11px;color:var(--faint)}
+/* side panel */
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:4px 16px 20px;display:none}
+#app.with-side aside{display:block}
+aside h4{margin:18px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);display:flex;justify-content:space-between;align-items:center}
+aside textarea{font-size:13px;min-height:90px}
+.stats{font-family:var(--mono);font-size:12px;line-height:1.75}
+.stats div{display:flex;justify-content:space-between}
+.stats span:first-child{color:var(--faint)}
+.bar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.chk{display:flex;gap:8px;align-items:flex-start;color:var(--dim);font-size:13px;margin:6px 0;cursor:pointer;text-transform:none;letter-spacing:0}
+.chk input{width:auto;margin-top:3px}
+/* search drawer */
+#search{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:92vw;background:var(--panel);border-left:1px solid var(--line);box-shadow:-20px 0 40px var(--shadow);transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column;z-index:20}
+#search.open{transform:none}
+#search .top{padding:14px;border-bottom:1px solid var(--line)}
+#search .res{overflow:auto;flex:1;padding:6px}
+#search .r{padding:7px 10px;border-radius:6px;cursor:pointer;display:flex;gap:10px;font-size:13px;line-height:1.4}
+#search .r:hover,#search .r.sel{background:var(--panel2)}
+#search .r .n{font-family:var(--mono);font-size:11px;color:var(--faint);min-width:34px;padding-top:2px}
+#search .r .t{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#search .r.u .t{color:var(--you)}
+#search mark{background:rgba(201,164,106,.3);color:var(--text);border-radius:2px}
+#search .count{color:var(--faint);font-size:12px;margin-top:6px}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:30;padding:20px}
+#modal.open{display:grid}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:640px;max-width:100%;max-height:90vh;overflow:auto;padding:22px}
+#modal h2{font-family:var(--serif);font-weight:normal;margin:0 0 4px}
+.prices td,.prices th{padding:4px 5px;text-align:left;font-size:12px}
+.prices th{color:var(--faint);font-weight:normal}
+.prices input{padding:4px 6px;font-family:var(--mono);font-size:12px}
+.empty{color:var(--faint);text-align:center;padding:60px 20px;font-family:var(--serif);font-size:17px}
+#menuBtn,#scrim{display:none}
+@media (hover:none){ .acts{display:none} .msg.show-acts .acts{display:flex;opacity:1} }
+@media (max-width:820px){
+  #app,#app.with-side{grid-template-columns:minmax(0,1fr)}
+  nav{position:fixed;top:0;bottom:0;left:0;width:272px;z-index:26;transform:translateX(-105%);transition:transform .2s;box-shadow:20px 0 40px var(--shadow)}
+  body.nav-open nav{transform:none}
+  aside,#app.with-side aside{display:block;position:fixed;top:0;bottom:0;right:0;width:min(330px,88vw);z-index:26;transform:translateX(105%);transition:transform .2s;box-shadow:-20px 0 40px var(--shadow)}
+  body.side-open aside,body.side-open #app.with-side aside{transform:none}
+  .composer .row{justify-content:flex-end}
+  body.nav-open #scrim,body.side-open #scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:25}
+  #menuBtn{display:grid;position:fixed;top:10px;left:10px;z-index:24;background:var(--panel)}
+  .storyhead{padding:10px 12px 10px 56px}
+  .storyhead .title{font-size:17px}
+  .page{padding:62px 16px 28px}
+  .page h1{font-size:24px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  #log{padding:18px 16px 30px}
+  .composer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .composer textarea{min-height:64px}
+  .kbd{display:none}
+  .card{padding:13px}
+  .prices{display:block;overflow-x:auto}
+  input,select,textarea{font-size:16px}
+  .acts button{padding:6px 8px}
+}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:9px 14px;border-radius:8px;z-index:40;font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav>
+    <div class="brand">Gloam<small>RP engine</small></div>
+    <div class="navbtns">
+      <button data-view="home">＋ New story</button>
+      <button data-view="characters">Characters</button>
+      <button data-view="worlds">Worlds</button>
+      <button data-view="settings">Settings</button>
+    </div>
+    <div class="navhead">Stories</div>
+    <div class="storylist" id="storylist"></div>
+    <div class="navfoot"><button id="syncBtn" style="display:none"></button><button id="themeBtn" title="Switch theme">◐ Dark</button></div>
+  </nav>
+  <main id="main"></main>
+  <aside id="side"></aside>
+</div>
+
+<button class="iconbtn" id="menuBtn" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div id="scrim"></div>
+<div id="search">
+  <div class="top">
+    <div class="row"><input id="q" placeholder="Filter messages…" autocomplete="off"><button class="ghost" id="closeSearch">✕</button></div>
+    <div class="count" id="qcount"></div>
+  </div>
+  <div class="res" id="qres"></div>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+"use strict";
+/* ================= constants ================= */
+const DEFAULT_MODELS = [
+  {id:'gemini-4-argon',        label:'Gemini 4 Argon'},
+  {id:'gemini-4-carbon',       label:'Gemini 4 Carbon'},
+  {id:'gemini-4-neon',         label:'Gemini 4 Neon'},
+  {id:'gemini-4-hydrogen',     label:'Gemini 4 Hydrogen'},
+  {id:'gemini-3.1-pro-preview',label:'Gemini 3.1 Pro (preview)'},
+  {id:'gemini-3.1-flash-lite', label:'Gemini 3.1 Flash-Lite'},
+];
+// USD per 1M tokens. Edit in Settings. tier = prompt size above which the *2 prices apply.
+const DEFAULT_PRICES = {
+  'gemini-4-argon':        {in:2,    cached:0.2,   out:10},
+  'gemini-4-carbon':       {in:4,    cached:0.4,   out:20},
+  'gemini-4-neon':         {in:3,    cached:0.3,   out:15},
+  'gemini-4-hydrogen':     {in:'',   cached:'',    out:''},
+  'gemini-3.1-pro-preview':{in:2,    cached:0.2,   out:12, tier:200000, in2:4, cached2:0.4, out2:18},
+  'gemini-3.1-flash-lite': {in:0.25, cached:0.025, out:1.5},
+};
+const DEFAULT_GM = `You are the Narrator and Game Master of an interactive, choose-your-own-adventure story. The player controls exactly one character: {{char}}. You control everything else: the world, every NPC, the weather, consequences, fate.
+
+Hard rules:
+- Never write {{char}}'s actions, dialogue, thoughts, feelings or decisions. Describe what {{char}} perceives and the immediate results of what the player chose, then stop and hand control back.
+- The world does not bend to protect {{char}}. Choices have real, lasting consequences. Failure, injury, loss, cruelty and death are on the table when the story earns them. Do not soften outcomes, rescue {{char}} with convenient coincidences, or moralize.
+- NPCs are people with their own goals, secrets, fears and limits. They lie, bargain, betray, hold grudges and act off-screen.
+- Hold the established genre and tone. Keep strict continuity: wounds, debts, deaths, promises and lies all persist.
+- Write vivid, concrete prose in second person, present tense, unless the story setup says otherwise. Match length to the moment: short for fast beats, longer when a new scene opens.
+- End each turn at a moment where {{char}} must act, answer or choose.
+- Bracketed blocks marked OOC, CURRENT STATE or DIRECTOR'S NOTE come from the player out of character. Follow them silently and never mention them in the story.`;
+const FONTS = [
+  ['iowan','Iowan Old Style','"Iowan Old Style",Georgia,serif'],
+  ['newyork','New York (Apple serif)','ui-serif,"New York",Georgia,serif'],
+  ['charter','Charter','Charter,"Bitstream Charter",Georgia,serif'],
+  ['palatino','Palatino','Palatino,"Palatino Linotype",serif'],
+  ['georgia','Georgia','Georgia,serif'],
+  ['baskerville','Baskerville','Baskerville,"Baskerville Old Face",serif'],
+  ['hoefler','Hoefler Text','"Hoefler Text",Garamond,serif'],
+  ['garamond','Garamond','"EB Garamond",Garamond,serif'],
+  ['sf','San Francisco (system)','-apple-system,BlinkMacSystemFont,system-ui,sans-serif'],
+  ['avenir','Avenir Next','"Avenir Next",Avenir,sans-serif'],
+  ['helvetica','Helvetica Neue','"Helvetica Neue",Helvetica,Arial,sans-serif'],
+  ['optima','Optima','Optima,Candara,sans-serif'],
+  ['gill','Gill Sans','"Gill Sans","Gill Sans MT",sans-serif'],
+  ['mono','SF Mono / Menlo','ui-monospace,"SF Mono",Menlo,monospace'],
+  ['custom','Another font on my Mac…',''],
+];
+const UI_FONTS = [['sf','San Francisco (system)'],['avenir','Avenir Next'],['helvetica','Helvetica Neue'],['story','Same as story text']];
+const THEMES = [['dark','Dark'],['dim','Dim (softer dark)'],['light','Light'],['sepia','Sepia (paper)'],['system','Match my Mac']];
+const DEFAULT_LOOK = { follow:false, theme:'dark', font:'iowan', custom:'', size:18, lh:1.72, width:760, para:0.85, ui:'sf', uiSize:14 };
+function fontStack(id, custom){ if(id==='custom') return custom?.trim()?`"${custom.trim().replace(/"/g,'')}",Georgia,serif`:'Georgia,serif'; return (FONTS.find(f=>f[0]===id)||FONTS[0])[2]; }
+function applyLook(){
+  const L={...DEFAULT_LOOK, ...(S.settings?.look||{})}; const st=document.documentElement.style;
+  const story=fontStack(L.font,L.custom);
+  st.setProperty('--story-font',story); st.setProperty('--story-size',L.size+'px'); st.setProperty('--story-lh',L.lh);
+  st.setProperty('--story-width',L.width+'px'); st.setProperty('--story-para',L.para+'em');
+  const mq=window.matchMedia('(prefers-color-scheme: light)');
+  document.documentElement.dataset.theme = L.theme==='system' ? (mq.matches?'light':'dark') : L.theme;
+  const tb=document.getElementById('themeBtn'); if(tb) tb.textContent='◐ '+(THEMES.find(t=>t[0]===L.theme)||THEMES[1])[1];
+  st.setProperty('--ui-font', L.ui==='story'?story:fontStack(L.ui)); st.setProperty('--ui-size',L.uiSize+'px');
+}
+const SAFETY_CATS = ['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'];
+function zeroInstructions(st){
+  const name=st.snapshot.charName||'the player character'; const z=st.zero; const checkin=st.phase!=='zero';
+  const sec = z.secretsAllowed
+    ? `- The player has allowed GM secrets. You may plan hidden twists, betrayals and NPC true motives the player won't see. In this chat, don't spell them out; at most hint that you have something in mind.`
+    : `- The player has NOT allowed GM secrets. Be transparent about every hook and twist you plan.`;
+  if(checkin) return `[OOC — CAMPAIGN CHECK-IN. Pause the story. You are the Game Master talking with the player out of character about the campaign so far, like a mid-campaign check-in at a tabletop game. Do not narrate or continue the story in this chat.
+- Ask what's working and what isn't; offer honest observations about pacing, threads left hanging, and where things could go next.
+${sec}
+- Keep replies conversational and fairly short.]`;
+  return `[OOC — SESSION ZERO. We have not started playing. You are the Game Master talking with the player out of character to plan the campaign, like Session Zero in a tabletop game. Do not narrate the story yet.
+- You've read the world and ${name}'s sheet above. Ask focused questions, two to four at a time, building on the answers: tone and intensity, genre flavor, themes to lean into, hard limits (lines) and things to keep off-screen (veils), pacing, narration style, what ${name} wants, fears, hides and owes, key relationships, and how the story should open.
+- Be a collaborator with opinions: pitch hooks, factions, antagonists and complications of your own.
+${sec}
+- Keep replies conversational and fairly short. Open by greeting the player as their GM and asking your first questions.]`;
+}
+function lockPrompt(st){
+  const checkin=st.phase!=='zero'; const sec=st.zero.secretsAllowed;
+  return `[OOC — LOCK IT IN. Write the ${checkin?'UPDATED campaign plan, merging the existing agreement with everything decided in this check-in':'final campaign plan from this Session Zero'}. Use exactly these section headers and nothing else outside them:
+=== AGREEMENT ===
+Concise bullet points the player can read: tone & intensity, genre flavor, themes, lines (never) and veils (off-screen), pacing, narration style, character notes, key relationships and NPCs.
+=== SECRETS ===
+${sec?'GM-only plans the player has not seen: at least three concrete hidden hooks, twists or NPC true motives, as bullet points.':'Write: None'}
+${checkin?'':`=== OPENING ===
+Two to four sentences describing the exact situation the first scene opens on.`}]`;
+}
+function parsePlan(t){
+  const get=k=>{ const m=t.match(new RegExp('===\\s*'+k+'\\s*===\\s*([\\s\\S]*?)(?=\\n?===\\s*[A-Z]+\\s*===|$)')); return m?m[1].trim():''; };
+  const agreement=get('AGREEMENT');
+  return { agreement: agreement || t.trim(), secrets:get('SECRETS'), opening:get('OPENING') };
+}
+const hasSecrets = s => !!(s && s.trim() && !/^none\.?$/i.test(s.trim()));
+const DARKER_STEER =`[OOC: The previous attempt at this turn was too soft. Rewrite it without pulling punches: let consequences land fully, keep NPCs true to their worst motives, no last-second rescues, no comforting framing.]`;
+
+/* ================= storage (IndexedDB) ================= */
+const DB = {
+  db:null,
+  open(){ return new Promise((res,rej)=>{ const r=indexedDB.open('gloam',1);
+    r.onupgradeneeded=()=>{const d=r.result; ['characters','worlds','stories'].forEach(s=>d.createObjectStore(s,{keyPath:'id'})); d.createObjectStore('kv',{keyPath:'k'});};
+    r.onsuccess=()=>{DB.db=r.result;res()}; r.onerror=()=>rej(r.error); }); },
+  tx(store,mode,fn){ return new Promise((res,rej)=>{ const t=DB.db.transaction(store,mode); const s=t.objectStore(store); const out=fn(s); t.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined); t.onerror=()=>rej(t.error); }); },
+  put(store,obj){ return DB.tx(store,'readwrite',s=>s.put(obj)); },
+  del(store,id){ return DB.tx(store,'readwrite',s=>s.delete(id)); },
+  all(store){ return new Promise((res,rej)=>{ const r=DB.db.transaction(store).objectStore(store).getAll(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  clear(store){ return DB.tx(store,'readwrite',s=>s.clear()); },
+};
+
+/* ================= state ================= */
+const S = { settings:null, characters:[], worlds:[], stories:[], view:'home', storyId:null, charSel:null, worldSel:null, busy:false, abort:null, error:null, streamText:null };
+const uid = ()=> (crypto.randomUUID ? crypto.randomUUID() : 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2));
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n=> (n==null?'–':Number(n).toLocaleString());
+const money = n=> n==null?'–':(n<0.01? '$'+n.toFixed(4) : '$'+n.toFixed(n<1?3:2));
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
+
+function defaultSettings(){ return { k:'settings', apiKey:'', model:'gemini-4-neon', thinking:'', temperature:1.0, maxTokens:4096, safety:'', prices:JSON.parse(JSON.stringify(DEFAULT_PRICES)), customModels:[], fetchedModels:[], gm:DEFAULT_GM, look:{...DEFAULT_LOOK} }; }
+async function saveSettings(){ S.settings.updated=Date.now(); await DB.put('kv',S.settings); scheduleSync(); }
+const story = ()=> S.stories.find(s=>s.id===S.storyId);
+async function saveStory(st){ st.updated=Date.now(); await DB.put('stories',st); scheduleSync(); }
+// characters & worlds: stamp, store, sync. Deletions leave a tombstone so other devices learn about them.
+async function putRec(store,obj){ obj.updated=Date.now(); await DB.put(store,obj); scheduleSync(); }
+async function delRec(store,id){ await DB.put(store,{id,deleted:true,updated:Date.now()}); localStorage.removeItem('draft:'+id); scheduleSync(); }
+function allModels(){
+  const m=[...DEFAULT_MODELS]; const seen=new Set(m.map(x=>x.id));
+  for(const id of [...S.settings.customModels, ...S.settings.fetchedModels]) if(!seen.has(id)){ seen.add(id); m.push({id,label:id}); }
+  return m;
+}
+function modelOptions(sel){ return allModels().map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.label)}</option>`).join(''); }
+
+/* ================= markdown-lite ================= */
+function md(t){
+  return String(t||'').replace(/\r/g,'').split(/\n{2,}/).map(b=>{
+    const tb=b.trim(); if(!tb) return '';
+    if(/^(\*\s*\*\s*\*|-{3,}|_{3,}|✦.*)$/.test(tb)) return '<hr>';
+    let h=esc(tb);
+    h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g,'$1<em>$2</em>').replace(/(^|[^_\w])_(?!\s)([^_\n]+?)_(?!\w)/g,'$1<em>$2</em>');
+    if(/^#{1,4}\s/.test(tb)) return '<h3>'+h.replace(/^#{1,4}\s/,'')+'</h3>';
+    return '<p>'+h.replace(/\n/g,'<br>')+'</p>';
+  }).join('');
+}
+
+/* ================= cost / usage ================= */
+function costOf(u, model){
+  if(!u) return null; const p=S.settings.prices[model]; if(!p||p.in===''||p.in==null) return null;
+  const big = p.tier && u.prompt>p.tier;
+  const pin=+(big?p.in2:p.in), pc=+(big?(p.cached2??p.cached):p.cached), pout=+(big?p.out2:p.out);
+  const cached=u.cached||0, fresh=Math.max(0,(u.prompt||0)-cached), out=(u.out||0)+(u.thoughts||0);
+  return (fresh*pin + cached*(isNaN(pc)?pin:pc) + out*pout)/1e6;
+}
+function storyTotals(st){
+  const t={req:0,prompt:0,cached:0,out:0,thoughts:0,cost:0,costKnown:true,last:null};
+  for(const m of st.messages) for(const a of (m.alts||[])) if(a.usage){
+    t.req++; t.prompt+=a.usage.prompt||0; t.cached+=a.usage.cached||0; t.out+=a.usage.out||0; t.thoughts+=a.usage.thoughts||0;
+    const c=costOf(a.usage,a.model); if(c==null) t.costKnown=false; else t.cost+=c;
+    if(!t.last||a.ts>t.last.ts) t.last=a;
+  }
+  // Session Zero / check-in chats and lock-ins cost money too
+  const z=st.zero; const zu=[...(z?.messages||[]).filter(m=>m.usage), ...(z?.extra||[])];
+  for(const a of zu){ t.req++; t.prompt+=a.usage.prompt||0; t.cached+=a.usage.cached||0; t.out+=a.usage.out||0; t.thoughts+=a.usage.thoughts||0;
+    const c=costOf(a.usage,a.model); if(c==null) t.costKnown=false; else t.cost+=c; }
+  return t;
+}
+
+/* ================= prompt building (cache-friendly) ================= */
+// Order: [frozen system: GM rules + world + character] → [append-only history] → [volatile tail on the LAST user turn only]
+function buildSystem(st){
+  const sn=st.snapshot; const name=sn.charName||'the player character';
+  let s=(sn.gm||'').replaceAll('{{char}}',name);
+  if(sn.worldText) s+=`\n\n# WORLD: ${sn.worldName||''}\n${sn.worldText}`;
+  s+=`\n\n# PLAYER CHARACTER: ${name}\n## Core (always true)\n${sn.core||'(none)'}`;
+  if(sn.variantText) s+=`\n## This story's version${sn.variantName?' — '+sn.variantName:''}\n${sn.variantText}`;
+  if(sn.agreement?.trim()) s+=`\n\n# CAMPAIGN AGREEMENT (agreed with the player in Session Zero; follow it)\n${sn.agreement.trim()}`;
+  if(hasSecrets(sn.secrets)) s+=`\n\n# GM SECRETS (the player has not seen these; never state them outright, let them surface through play)\n${sn.secrets.trim()}`;
+  return s;
+}
+// Story history as plain contents (no volatile tail), used for check-ins so the cached prefix is reused.
+function historyContents(st){
+  const out=[];
+  for(const m of st.messages){ const role=m.role==='model'?'model':'user'; const text=textOf(m); const last=out[out.length-1];
+    if(last&&last.role===role) last.parts[0].text+='\n\n'+text; else out.push({role,parts:[{text}]}); }
+  if(out[0]?.role==='model') out.unshift({role:'user',parts:[{text:'[Begin.]'}]});
+  return out;
+}
+function zeroContents(st, lock){
+  const z=st.zero; const checkin=st.phase!=='zero';
+  const out = checkin ? historyContents(st) : [];
+  const push=(role,text)=>{ const last=out[out.length-1]; if(last&&last.role===role) last.parts[0].text+='\n\n'+text; else out.push({role,parts:[{text}]}); };
+  push('user', zeroInstructions(st));
+  for(const m of z.messages.filter(x=>x.session===z.session && !x.pending)) push(m.role==='model'?'model':'user', m.text);
+  if(lock) push('user', lockPrompt(st));
+  return out;
+}
+const textOf = m => m.alts[m.sel||0]?.text ?? '';
+function buildTail(st, extraSteer){
+  const name=st.snapshot.charName||'the player character'; const out=[];
+  if(st.state?.trim()) out.push(`[CURRENT STATE — ${name} — OOC]\n${st.state.trim()}`);
+  if(st.director?.trim()) out.push(`[DIRECTOR'S NOTE — OOC]\n${st.director.trim()}`);
+  if(st.choices) out.push(`[OOC: After your narration, offer 3 short numbered options for what ${name} might do next, in italics, each on its own line. The player may ignore them.]`);
+  if(extraSteer) out.push(extraSteer);
+  return out.join('\n\n');
+}
+// Builds contents for generating a reply to message index `uptoUser` (a user message).
+function buildContents(st, uptoUser, extraSteer){
+  const msgs=st.messages.slice(0,uptoUser+1); const contents=[];
+  msgs.forEach((m,i)=>{
+    let text=textOf(m);
+    if(i===msgs.length-1){ const tail=buildTail(st,extraSteer); if(tail) text = tail+'\n\n---\n'+(text||'[OOC: Continue.]'); }
+    const role=m.role==='model'?'model':'user';
+    const last=contents[contents.length-1];
+    if(last && last.role===role) last.parts[0].text+='\n\n'+text; else contents.push({role,parts:[{text}]});
+  });
+  if(contents[0]?.role==='model') contents.unshift({role:'user',parts:[{text:'[Begin.]'}]});
+  return contents;
+}
+
+/* ================= Gemini API ================= */
+async function callGemini({model, system, contents, onText, signal}){
+  const set=S.settings; if(!set.apiKey) throw new Error('No API key yet. Add your Gemini API key in Settings.');
+  const gen={ temperature:+set.temperature, maxOutputTokens:+set.maxTokens };
+  if(set.thinking) gen.thinkingConfig={thinkingLevel:set.thinking};
+  const body={ systemInstruction:{parts:[{text:system}]}, contents, generationConfig:gen };
+  if(set.safety) body.safetySettings=SAFETY_CATS.map(category=>({category,threshold:set.safety}));
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{
+    method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':set.apiKey}, body:JSON.stringify(body), signal });
+  if(!res.ok){ let t=await res.text(); try{ t=JSON.parse(t).error.message; }catch(e){} throw new Error(`API error ${res.status}: ${t}`); }
+  const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', text='', usage=null, finish=null, block=null;
+  while(true){
+    const {value,done}=await reader.read(); if(done) break;
+    buf+=dec.decode(value,{stream:true}); let i;
+    while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
+      if(!line.startsWith('data:')) continue;
+      let o; try{ o=JSON.parse(line.slice(5)); }catch(e){ continue; }
+      if(o.promptFeedback?.blockReason) block=o.promptFeedback.blockReason;
+      const c=o.candidates?.[0];
+      if(c?.content?.parts) for(const p of c.content.parts) if(p.text && !p.thought){ text+=p.text; onText&&onText(text); }
+      if(c?.finishReason) finish=c.finishReason;
+      if(o.usageMetadata) usage=o.usageMetadata;
+    }
+  }
+  if(block) throw new Error(`The prompt was blocked (${block}). Try a different safety setting in Settings, or rephrase.`);
+  const u = usage ? { prompt:usage.promptTokenCount||0, cached:usage.cachedContentTokenCount||0, out:usage.candidatesTokenCount||0, thoughts:usage.thoughtsTokenCount||0, total:usage.totalTokenCount||0 } : null;
+  return { text, usage:u, finish };
+}
+
+/* ================= generation flow ================= */
+async function generate(st, userIdx, {replaceAt=null, steer=null}={}){
+  if(S.busy) return;
+  S.busy=true; S.error=null; S.abort=new AbortController();
+  // target model message
+  let target;
+  if(replaceAt!=null){ target=st.messages[replaceAt]; }
+  else { target={id:uid(), role:'model', alts:[], sel:0}; st.messages.splice(userIdx+1,0,target); }
+  const altIndex=target.alts.length;
+  target.alts.push({text:'', usage:null, model:st.model, ts:Date.now(), pending:true});
+  target.sel=altIndex;
+  S.anchorId=target.id; renderStory('anchor');
+  try{
+    const r=await callGemini({ model:st.model, system:buildSystem(st), contents:buildContents(st,userIdx,steer), signal:S.abort.signal,
+      onText:t=>{ target.alts[altIndex].text=t; updateStreaming(target.id,t); } });
+    const a=target.alts[altIndex]; a.text=r.text; a.usage=r.usage; a.finish=r.finish; delete a.pending;
+    if(!r.text.trim()){ S.error=`The model returned no text (finish reason: ${r.finish||'unknown'}). Try regenerating, another model, or the safety setting.`; }
+    if(st.director && !st.directorKeep) st.director='';
+  }catch(e){
+    const a=target.alts[altIndex]; delete a.pending;
+    if(e.name==='AbortError'){ if(!a.text) dropAlt(st,target,altIndex); else a.stopped=true; }
+    else { if(!a.text) dropAlt(st,target,altIndex); S.error=e.message; }
+  }finally{
+    S.busy=false; S.abort=null; await saveStory(st); renderNav(); renderStory(S.error?true:'stay'); renderSide();
+  }
+}
+function dropAlt(st,target,i){ target.alts.splice(i,1); if(!target.alts.length){ st.messages.splice(st.messages.indexOf(target),1); } else target.sel=Math.min(target.sel,target.alts.length-1); }
+
+async function send(){
+  if(!story()||S.busy) return;
+  // Pull changes from your other device before adding a turn, so you never play on an old copy.
+  if(syncOn() && (!haveToken() || Date.now()-(SY.state.lastSync||0)>120000)){
+    const b=$('#send'); if(b){ b.disabled=true; b.textContent='Syncing…'; }
+    await syncNow(true);
+    if(S.view==='story' && !inZero(story())) renderStory('stay');
+  }
+  const st=story(); if(!st||S.busy) return;
+  const ta=$('#input'); const text=ta.value.trim();
+  const last=st.messages[st.messages.length-1];
+  if(!text && last && last.role==='user'){ return generate(st, st.messages.length-1); }
+  st.messages.push({id:uid(), role:'user', alts:[{text:text||'[OOC: Continue the scene.]', ts:Date.now()}], sel:0});
+  ta.value=''; localStorage.removeItem('draft:'+st.id);
+  await saveStory(st);
+  generate(st, st.messages.length-1);
+}
+function regen(idx, steer){
+  const st=story(); if(S.busy) return;
+  const m=st.messages[idx]; if(m.role!=='model') return;
+  let u=idx-1; while(u>=0 && st.messages[u].role!=='user') u--;
+  if(u<0){ toast('Nothing to regenerate from.'); return; }
+  if(idx < st.messages.length-1 && !confirm('Regenerating a reply in the middle of the story will drop everything after it. Continue?')) return;
+  st.messages.splice(idx+1);
+  generate(st, u, {replaceAt:idx, steer});
+}
+
+/* ================= Session Zero flow ================= */
+const inZero = st => st && (st.phase==='zero' || S.zeroView);
+function ensureZero(st){ if(!st.zero) st.zero={messages:[], session:1, secretsAllowed:true, draft:null, revealed:false, extra:[]}; st.zero.extra=st.zero.extra||[]; return st.zero; }
+async function zeroGenerate(st,{lock=false}={}){
+  if(S.busy) return; const z=ensureZero(st);
+  S.busy=true; S.locking=lock; S.error=null; S.abort=new AbortController();
+  let target=null;
+  if(!lock){ target={id:uid(), role:'model', text:'', model:st.model, ts:Date.now(), session:z.session, pending:true}; z.messages.push(target); }
+  const contents=zeroContents(st, lock);
+  if(target){ S.anchorId=target.id; renderStory('anchor'); } else renderStory(true);
+  renderSide();
+  try{
+    const r=await callGemini({ model:st.model, system:buildSystem(st), contents, signal:S.abort.signal,
+      onText:t=>{ if(target){ target.text=t; updateStreaming(target.id,t); } } });
+    if(target){ target.text=r.text; target.usage=r.usage; target.finish=r.finish; delete target.pending;
+      if(!r.text.trim()){ z.messages.splice(z.messages.indexOf(target),1); S.error=`The GM returned no text (finish reason: ${r.finish||'unknown'}). Try again or switch models.`; } }
+    else {
+      if(r.usage) z.extra.push({usage:r.usage, model:st.model, ts:Date.now()});
+      if(!r.text.trim()) S.error='The GM returned an empty plan. Try Lock it in again.';
+      else { z.draft=parsePlan(r.text); z.revealed=false; }
+    }
+  }catch(e){
+    if(target){ delete target.pending; if(!target.text) z.messages.splice(z.messages.indexOf(target),1); else target.stopped=true; }
+    if(e.name!=='AbortError') S.error=e.message;
+  }finally{
+    S.busy=false; S.locking=false; S.abort=null; await saveStory(st); renderNav(); renderStory((S.error||lock)?true:'stay'); renderSide();
+    if(z.draft && lock){ const p=document.getElementById('plan'); p&&p.scrollIntoView({behavior:'smooth',block:'start'}); }
+  }
+}
+async function zeroSend(){
+  const st=story(); if(!st||S.busy) return; const z=ensureZero(st);
+  const ta=$('#input'); const text=ta.value.trim(); if(!text) return;
+  z.messages.push({id:uid(), role:'user', text, ts:Date.now(), session:z.session});
+  ta.value=''; localStorage.removeItem('draft:'+st.id);
+  await saveStory(st); zeroGenerate(st);
+}
+async function startFromPlan(st){
+  const d=st.zero.draft; if(!d) return;
+  st.snapshot.agreement=d.agreement; st.snapshot.secrets=st.zero.secretsAllowed?d.secrets:'';
+  st.phase='play'; S.zeroView=false;
+  st.messages=[{id:uid(), role:'user', alts:[{text:`[Story begins]\n${d.opening||'Open the first scene as agreed in Session Zero.'}`, ts:Date.now()}], sel:0}];
+  st.zero.draft=null; st.zero.closed=true; await saveStory(st); renderNav(); renderStory(); renderSide(); generate(st,0);
+}
+async function applyCheckin(st){
+  const d=st.zero.draft; if(!d) return;
+  if(st.messages.length>1 && !cacheWarn('Update the campaign agreement with this check-in?')) return;
+  st.snapshot.agreement=d.agreement; if(st.zero.secretsAllowed) st.snapshot.secrets=d.secrets;
+  st.zero.draft=null; st.zero.closed=true; S.zeroView=false; await saveStory(st); renderStory(); renderSide(); toast('Campaign plan updated.');
+}
+function openCheckin(){
+  const st=story(); if(!st||S.busy) return; const z=ensureZero(st);
+  // A finished Session Zero or check-in is closed; opening a new check-in starts a fresh session.
+  if(z.closed){ z.session++; z.closed=false; z.draft=null; }
+  S.zeroView=true; saveStory(st); renderStory(); renderSide();
+  setTimeout(()=>$('#input')?.focus(),30);
+}
+
+/* ================= cache-break guard ================= */
+function cacheWarn(what){
+  const st=story(); const t=st?storyTotals(st):null; const n=t?.last?.usage?.prompt;
+  return confirm(`${what}\n\nThis changes text early in the conversation, so the next request can't reuse the cache from that point${n?` (up to ~${fmt(n)} tokens billed at the full input price, once)`:''}. Continue?`);
+}
+
+/* ================= rendering: nav ================= */
+function renderNav(){
+  document.querySelectorAll('.navbtns button').forEach(b=>b.classList.toggle('on', S.view===b.dataset.view));
+  const list=[...S.stories].sort((a,b)=>b.updated-a.updated);
+  $('#storylist').innerHTML = list.length? list.map(s=>`<div class="s ${S.view==='story'&&s.id===S.storyId?'on':''}" data-id="${s.id}">${esc(s.title||'Untitled')}${s.phase==='zero'?' <span class="tag">· Session Zero</span>':''}<small>${esc(s.snapshot.charName||'')}${s.snapshot.variantName?' · '+esc(s.snapshot.variantName):''} · ${s.messages.length} msgs</small></div>`).join('') : `<div class="hint" style="padding:6px 9px">No stories yet.</div>`;
+  $('#storylist').querySelectorAll('.s').forEach(el=>el.onclick=()=>openStory(el.dataset.id));
+}
+const isPhone=()=>window.matchMedia('(max-width:820px)').matches;
+function toggleSide(){ if(isPhone()){ document.body.classList.remove('nav-open'); document.body.classList.toggle('side-open'); } else $('#app').classList.toggle('with-side'); }
+function closeDrawers(){ document.body.classList.remove('nav-open','side-open'); }
+function go(view){ closeDrawers(); S.view=view; $('#app').classList.toggle('with-side', view==='story'); closeSearch(); renderNav(); render(); }
+function render(){ ({home:renderHome,characters:renderChars,worlds:renderWorlds,settings:renderSettings,story:()=>{renderStory();renderSide();}})[S.view](); }
+
+/* ================= home / new story ================= */
+function renderHome(){
+  const ch=S.characters, wo=S.worlds;
+  const firstChar=ch[0];
+  $('#main').innerHTML=`<div class="page"><h1>New story</h1><div class="sub">Pick your character, a genre version of them, and a world. The setup is frozen into the story so it caches cleanly.</div>
+  ${!S.settings.apiKey?`<div class="err">No Gemini API key yet. Add one in <a href="#" id="toSet" style="color:inherit">Settings</a> first.</div>`:''}
+  ${!ch.length?`<div class="card">You don't have a character yet. <button id="toChars" class="primary" style="margin-left:8px">Create your character</button></div>`:''}
+  <div class="card" style="max-width:720px">
+    <label>Title</label><input id="ns_title" placeholder="e.g. Ashfall, Chapter One">
+    <div class="row" style="gap:14px"><div class="grow"><label>Character</label><select id="ns_char">${ch.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="grow"><label>Genre version</label><select id="ns_var"></select></div></div>
+    <div class="row" style="gap:14px"><div class="grow"><label>World</label><select id="ns_world"><option value="">(none, describe it in the opening)</option>${wo.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select></div>
+    <div class="grow"><label>Model</label><select id="ns_model">${modelOptions(S.settings.model)}</select></div></div>
+    <label>Opening idea <span style="text-transform:none;letter-spacing:0">(optional with Session Zero)</span></label><textarea id="ns_open" rows="5" placeholder="Where does the story start? What's happening? With Session Zero, this is just your first pitch to the GM."></textarea>
+    <label class="chk"><input type="checkbox" id="ns_zero" checked> Start with Session Zero: plan the campaign with the GM out of character first</label>
+    <label class="chk"><input type="checkbox" id="ns_choices"> Narrator suggests 3 options at the end of each turn (you can toggle this anytime)</label>
+    <div class="row" style="margin-top:14px"><button class="primary" id="ns_go" ${ch.length?'':'disabled'}>Begin</button><span class="hint" id="ns_hint">The GM opens Session Zero with a few questions.</span></div>
+  </div></div>`;
+  const fillVar=()=>{ const c=S.characters.find(x=>x.id===$('#ns_char')?.value); $('#ns_var').innerHTML=`<option value="">(core only)</option>`+(c?.variants||[]).map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join(''); };
+  if(firstChar){ $('#ns_char').onchange=fillVar; fillVar(); }
+  $('#toSet')&&($('#toSet').onclick=e=>{e.preventDefault();go('settings')});
+  $('#toChars')&&($('#toChars').onclick=()=>go('characters'));
+  $('#ns_go').onclick=async()=>{
+    const c=S.characters.find(x=>x.id===$('#ns_char').value); if(!c) return;
+    const v=(c.variants||[]).find(x=>x.id===$('#ns_var').value); const w=S.worlds.find(x=>x.id===$('#ns_world').value);
+    const open=$('#ns_open').value.trim();
+    const st={ id:uid(), title:$('#ns_title').value.trim()||`${c.name}${v?' — '+v.name:''}`, created:Date.now(), updated:Date.now(), model:$('#ns_model').value,
+      snapshot:{ gm:S.settings.gm, charName:c.name, core:c.core, variantName:v?.name||'', variantText:v?.text||'', worldName:w?.name||'', worldText:w?.text||'' },
+      state:'', director:'', directorKeep:false, choices:$('#ns_choices').checked, messages:[] };
+    if($('#ns_zero').checked){
+      st.phase='zero'; const z=ensureZero(st);
+      z.messages.push({id:uid(), role:'user', text: open?`My first idea for this campaign: ${open}`:`Let's do Session Zero.`, ts:Date.now(), session:1});
+      S.stories.push(st); await saveStory(st); openStory(st.id); zeroGenerate(st);
+    } else {
+      st.phase='play';
+      st.messages.push({id:uid(), role:'user', alts:[{text:open?`[Story begins]\n${open}`:'[Story begins. Open the first scene.]', ts:Date.now()}], sel:0});
+      S.stories.push(st); await saveStory(st); openStory(st.id); generate(st,0);
+    }
+  };
+  $('#ns_zero').onchange=e=>{ $('#ns_hint').textContent=e.target.checked?'The GM opens Session Zero with a few questions.':'The narrator writes the first scene right away.'; };
+}
+
+/* ================= characters ================= */
+function renderChars(){
+  const cs=S.characters; if(!S.charSel && cs[0]) S.charSel=cs[0].id;
+  const c=cs.find(x=>x.id===S.charSel);
+  $('#main').innerHTML=`<div class="page"><h1>Characters</h1><div class="sub">Your OC's <b>core</b> never changes. <b>Genre versions</b> re-flavor her for a cyberpunk run, a dark fantasy run, and so on.</div>
+  <div class="two"><div><div class="list">${cs.map(x=>`<div class="it ${x.id===S.charSel?'on':''}" data-id="${x.id}">${esc(x.name||'Unnamed')}</div>`).join('')}</div><button id="addc" style="margin-top:10px;width:100%">＋ New character</button></div>
+  <div>${c?`<div class="card">
+    <label>Name</label><input id="c_name" value="${esc(c.name)}">
+    <label>Core — who she always is</label><textarea id="c_core" rows="9" placeholder="Personality, voice, mannerisms, fears, desires, how she speaks. Things true in every genre.">${esc(c.core)}</textarea>
+    <div class="hint">Saved automatically. Stories keep their own frozen copy, so editing here won't change stories already started.</div></div>
+    ${(c.variants||[]).map(v=>`<div class="card" data-v="${v.id}"><div class="row"><input class="v_name grow" value="${esc(v.name)}" placeholder="Genre version name (e.g. Cyberpunk)"><button class="ghost danger v_del">Delete</button></div>
+      <textarea class="v_text" rows="7" style="margin-top:8px" placeholder="Background, role, skills, gear, appearance in this genre.">${esc(v.text)}</textarea></div>`).join('')}
+    <div class="row"><button id="addv">＋ Genre version</button><span class="grow"></span><button class="ghost danger" id="delc">Delete character</button></div>`
+    :`<div class="empty">Create your OC to get started.</div>`}</div></div></div>`;
+  $('#main').querySelectorAll('.list .it').forEach(el=>el.onclick=()=>{S.charSel=el.dataset.id;renderChars();});
+  $('#addc').onclick=async()=>{ const n={id:uid(),name:'New character',core:'',variants:[]}; S.characters.push(n); S.charSel=n.id; await putRec('characters',n); renderChars(); };
+  if(!c) return;
+  const save=async()=>{ await putRec('characters',c); };
+  $('#c_name').oninput=e=>{c.name=e.target.value; save(); $('#main').querySelector('.list .it.on').textContent=c.name||'Unnamed';};
+  $('#c_core').oninput=e=>{c.core=e.target.value; save();};
+  $('#main').querySelectorAll('[data-v]').forEach(card=>{ const v=c.variants.find(x=>x.id===card.dataset.v);
+    card.querySelector('.v_name').oninput=e=>{v.name=e.target.value;save();};
+    card.querySelector('.v_text').oninput=e=>{v.text=e.target.value;save();};
+    card.querySelector('.v_del').onclick=async()=>{ if(!confirm(`Delete the "${v.name}" version?`))return; c.variants=c.variants.filter(x=>x!==v); await save(); renderChars(); };
+  });
+  $('#addv').onclick=async()=>{ c.variants=c.variants||[]; c.variants.push({id:uid(),name:'',text:''}); await save(); renderChars(); };
+  $('#delc').onclick=async()=>{ if(!confirm(`Delete ${c.name}? Stories already started are kept.`))return; S.characters=S.characters.filter(x=>x!==c); await delRec('characters',c.id); S.charSel=null; renderChars(); };
+}
+
+/* ================= worlds ================= */
+function renderWorlds(){
+  const ws=S.worlds; if(!S.worldSel && ws[0]) S.worldSel=ws[0].id;
+  const w=ws.find(x=>x.id===S.worldSel);
+  $('#main').innerHTML=`<div class="page"><h1>Worlds</h1><div class="sub">The world bible: setting, factions, rules of magic or tech, genre and tone. This goes in the frozen, cached part of every request.</div>
+  <div class="two"><div><div class="list">${ws.map(x=>`<div class="it ${x.id===S.worldSel?'on':''}" data-id="${x.id}">${esc(x.name||'Unnamed')}</div>`).join('')}</div><button id="addw" style="margin-top:10px;width:100%">＋ New world</button></div>
+  <div>${w?`<div class="card"><label>Name</label><input id="w_name" value="${esc(w.name)}">
+    <label>World bible</label><textarea id="w_text" rows="22" placeholder="Genre & tone:\nSetting:\nFactions & key NPCs:\nRules (magic, tech, law):\nThemes / content notes:">${esc(w.text)}</textarea>
+    <div class="row" style="margin-top:10px"><span class="hint grow">Saved automatically. Started stories keep their own copy.</span><button class="ghost danger" id="delw">Delete world</button></div></div>`
+    :`<div class="empty">No worlds yet.</div>`}</div></div></div>`;
+  $('#main').querySelectorAll('.list .it').forEach(el=>el.onclick=()=>{S.worldSel=el.dataset.id;renderWorlds();});
+  $('#addw').onclick=async()=>{ const n={id:uid(),name:'New world',text:''}; S.worlds.push(n); S.worldSel=n.id; await putRec('worlds',n); renderWorlds(); };
+  if(!w) return;
+  $('#w_name').oninput=e=>{w.name=e.target.value; putRec('worlds',w); $('#main').querySelector('.list .it.on').textContent=w.name||'Unnamed';};
+  $('#w_text').oninput=e=>{w.text=e.target.value; putRec('worlds',w);};
+  $('#delw').onclick=async()=>{ if(!confirm(`Delete ${w.name}?`))return; S.worlds=S.worlds.filter(x=>x!==w); await delRec('worlds',w.id); S.worldSel=null; renderWorlds(); };
+}
+
+/* ================= settings ================= */
+function renderSettings(){
+  const s=S.settings;
+  const ids=allModels().map(m=>m.id);
+  s.look={...DEFAULT_LOOK, ...(s.look||{})}; const L=s.look;
+  $('#main').innerHTML=`<div class="page"><h1>Settings</h1><div class="sub">Everything is stored only in this browser on your Mac.</div>
+  <div class="card" style="max-width:760px">
+    <label>Gemini API key</label><div class="row"><input id="s_key" type="password" value="${esc(s.apiKey)}" placeholder="AIza…" class="grow"><button id="s_show" class="ghost">Show</button></div>
+    <div class="hint">From Google AI Studio. Sent only to generativelanguage.googleapis.com.</div>
+    <label>Default model for new stories</label><select id="s_model">${modelOptions(s.model)}</select>
+    <div class="row" style="margin-top:8px"><input id="s_custom" placeholder="Add a model ID, e.g. gemini-4-neon-preview" class="grow"><button id="s_add">Add</button><button id="s_fetch">Fetch list from API</button></div>
+    <div class="hint" id="s_fetchmsg">${s.fetchedModels.length?`${s.fetchedModels.length} models fetched from your key.`:'Fetching pulls every model your key can use, so new releases show up without updating this app.'}</div>
+    <div class="row" style="gap:14px">
+      <div class="grow"><label>Thinking level</label><select id="s_think">${[['','Model default'],['low','Low'],['medium','Medium'],['high','High'],['extra_high','Extra high (Gemini 4)']].map(([v,l])=>`<option value="${v}" ${s.thinking===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="grow"><label>Temperature</label><input id="s_temp" type="number" step="0.05" min="0" max="2" value="${s.temperature}"></div>
+      <div class="grow"><label>Max output tokens</label><input id="s_max" type="number" step="256" min="256" value="${s.maxTokens}"></div>
+    </div>
+    <div class="hint">Thinking tokens are billed as output. If a model rejects a thinking level, set it back to Model default.</div>
+    <label>Safety filter threshold</label><select id="s_safety">${[['','API default'],['BLOCK_ONLY_HIGH','Block only high'],['BLOCK_NONE','Block none'],['OFF','Off']].map(([v,l])=>`<option value="${v}" ${s.safety===v?'selected':''}>${l}</option>`).join('')}</select>
+    <div class="hint">Applies to harassment, hate, sexual and dangerous-content categories. Google's own hard limits still apply.</div>
+  </div>
+  <div class="card" style="max-width:760px" id="lookcard">
+    <label style="margin-top:0">Appearance</label>
+    <label>Theme</label><div class="row" style="flex-wrap:wrap">${THEMES.map(t=>`<button class="themeopt ${L.theme===t[0]?'on':''}" data-theme-opt="${t[0]}">${esc(t[1])}</button>`).join('')}</div>
+    <div class="row" style="gap:14px;align-items:flex-start">
+      <div class="grow"><label>Story font</label><select id="l_font">${FONTS.map(f=>`<option value="${f[0]}" ${L.font===f[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select>
+        <input id="l_custom" placeholder="Exact font name, e.g. Cochin" value="${esc(L.custom)}" style="margin-top:6px;${L.font==='custom'?'':'display:none'}"></div>
+      <div class="grow"><label>Interface font</label><select id="l_ui">${UI_FONTS.map(f=>`<option value="${f[0]}" ${L.ui===f[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></div>
+    </div>
+    <div class="row" style="gap:18px;flex-wrap:wrap">
+      ${[['size','Text size',13,28,0.5,'px'],['lh','Line spacing',1.2,2.2,0.02,''],['para','Paragraph gap',0.3,1.8,0.05,'em'],['width','Column width',520,1200,10,'px'],['uiSize','Interface size',12,18,0.5,'px']].map(([k,l,mn,mx,stp,u])=>`<div style="flex:1;min-width:150px;max-width:340px"><label>${l} <span id="lv_${k}" style="text-transform:none;letter-spacing:0;color:var(--text)">${L[k]}${u}</span></label><input type="range" data-look="${k}" data-u="${u}" min="${mn}" max="${mx}" step="${stp}" value="${L[k]}" style="padding:0"></div>`).join('')}
+    </div>
+    <div class="msg model" style="margin:18px 0 0;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg)"><div class="who">Preview · Narrator</div><div class="prose"><p>The rain has not stopped in three days. Neon bleeds across the puddles outside the noodle stall, and the man in the grey coat has been watching you since you sat down. <em>He hasn't touched his food.</em></p><p>When the cook turns her back, he slides something across the counter: a keycard, still warm, smeared with someone else's blood.</p></div></div>
+    <div class="msg user" style="margin:14px 0 0"><div class="who">Preview · You</div><div class="prose"><p>I pocket the card without looking at him. "Wrong person."</p></div></div>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="l_follow" ${L.follow?'checked':''}> Follow the text down while the narrator is writing (off: the reply starts at the top and you read at your own pace)</label>
+    <div class="row" style="margin-top:12px"><span class="hint grow">Changes apply instantly everywhere. If a custom font doesn't change the preview, the name doesn't match an installed font exactly (check Font Book).</span><button class="ghost" id="l_reset">Reset</button></div>
+  </div>
+  <div class="card" style="max-width:760px">
+    <label style="margin-top:0">Prices (USD per 1M tokens) — for the cost estimates</label>
+    <table class="prices"><tr><th>Model</th><th>Input</th><th>Cached</th><th>Output</th><th>Long tier above</th><th>In</th><th>Cached</th><th>Out</th></tr>
+    ${ids.map(id=>{const p=s.prices[id]||{}; return `<tr data-m="${esc(id)}"><td style="font-family:var(--mono);font-size:11px">${esc(id)}</td>${['in','cached','out','tier','in2','cached2','out2'].map(k=>`<td><input data-k="${k}" value="${esc(p[k]??'')}" style="width:${k==='tier'?78:58}px"></td>`).join('')}</tr>`;}).join('')}</table>
+    <div class="hint">Gemini 4 prices are prefilled from third-party reports and may be off. Check Google's pricing page and correct them here. Blank = cost not shown.</div>
+  </div>
+  <div class="card" style="max-width:760px">
+    <label style="margin-top:0">Default narrator rules (for new stories)</label>
+    <textarea id="s_gm" rows="16">${esc(s.gm)}</textarea>
+    <div class="row" style="margin-top:8px"><span class="hint grow"><code>{{char}}</code> becomes your character's name.</span><button id="s_gmreset" class="ghost">Reset to default</button></div>
+  </div>
+  <div class="card" style="max-width:760px" id="synccard">
+    <label style="margin-top:0">Sync with Google Drive</label>
+    ${location.protocol==='file:'?`<div class="hint" style="margin-bottom:8px">You opened Gloam as a file, so sync is off here. Open it from its web address to sync.</div>`:''}
+    <div class="hint" style="margin-bottom:6px">Stories, characters, worlds and settings sync through a hidden app folder in your own Drive. Gloam can't see any of your other files. Your Gemini API key is never synced; enter it on each device.</div>
+    <label>Google Client ID</label><input id="y_cid" value="${esc(SY.state.clientId||GOOGLE_CLIENT_ID)}" placeholder="1234567890-abc….apps.googleusercontent.com" ${SY.state.connected?'disabled':''}>
+    <div class="row" style="margin-top:10px">
+      ${SY.state.connected
+        ? `<span class="grow" style="color:var(--dim)">Connected · last synced ${SY.state.lastSync?timeAgo(SY.state.lastSync):'never'}${SY.err?` · <span style="color:var(--danger)">${esc(SY.err)}</span>`:''}</span><button id="y_now">Sync now</button><button class="ghost danger" id="y_off">Disconnect</button>`
+        : `<span class="grow hint">Google will warn that the app isn't verified. That's expected for an app only you use: choose Continue.</span><button class="primary" id="y_on">Connect Google Drive</button>`}
+    </div>
+  </div>
+  <div class="card" style="max-width:760px">
+    <label style="margin-top:0">Backup</label>
+    <div class="row"><button id="s_export">Export everything (.json)</button><button id="s_import">Import backup…</button><input type="file" id="s_file" accept=".json" style="display:none"></div>
+    <div class="hint">Browser storage is solid but not invincible (clearing site data wipes it). Export a backup now and then.</div>
+  </div></div>`;
+  const save=()=>saveSettings();
+  $('#l_font').onchange=e=>{ L.font=e.target.value; $('#l_custom').style.display=L.font==='custom'?'':'none'; applyLook(); save(); if(L.font==='custom') $('#l_custom').focus(); };
+  $('#l_custom').oninput=e=>{ L.custom=e.target.value; applyLook(); save(); };
+  $('#lookcard').querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{ L.theme=b.dataset.themeOpt; applyLook(); save(); $('#lookcard').querySelectorAll('[data-theme-opt]').forEach(x=>x.classList.toggle('on',x===b)); });
+  $('#l_follow').onchange=e=>{ L.follow=e.target.checked; save(); };
+  $('#l_ui').onchange=e=>{ L.ui=e.target.value; applyLook(); save(); };
+  $('#lookcard').querySelectorAll('[data-look]').forEach(inp=>inp.oninput=()=>{ const k=inp.dataset.look; L[k]=+inp.value; $('#lv_'+k).textContent=inp.value+inp.dataset.u; applyLook(); save(); });
+  $('#l_reset').onclick=()=>{ s.look={...DEFAULT_LOOK}; applyLook(); save(); renderSettings(); };
+  $('#s_key').oninput=e=>{s.apiKey=e.target.value.trim();save();};
+  $('#s_show').onclick=()=>{const i=$('#s_key'); i.type=i.type==='password'?'text':'password';};
+  $('#s_model').onchange=e=>{s.model=e.target.value;save();};
+  $('#s_think').onchange=e=>{s.thinking=e.target.value;save();};
+  $('#s_temp').onchange=e=>{s.temperature=+e.target.value;save();};
+  $('#s_max').onchange=e=>{s.maxTokens=+e.target.value;save();};
+  $('#s_safety').onchange=e=>{s.safety=e.target.value;save();};
+  $('#s_gm').oninput=e=>{s.gm=e.target.value;save();};
+  $('#s_gmreset').onclick=()=>{ if(confirm('Reset narrator rules to the default?')){ s.gm=DEFAULT_GM; save(); renderSettings(); } };
+  $('#s_add').onclick=()=>{ const v=$('#s_custom').value.trim().replace(/^models\//,''); if(!v)return; if(!s.customModels.includes(v)) s.customModels.push(v); save(); renderSettings(); };
+  $('#s_fetch').onclick=async()=>{
+    if(!s.apiKey){ toast('Add your API key first.'); return; }
+    $('#s_fetchmsg').textContent='Fetching…';
+    try{
+      let ids=[], token='';
+      do{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000${token?'&pageToken='+token:''}`,{headers:{'x-goog-api-key':s.apiKey}});
+        const j=await r.json(); if(!r.ok) throw new Error(j.error?.message||r.status);
+        for(const m of j.models||[]) if((m.supportedGenerationMethods||[]).includes('generateContent') && /gemini/i.test(m.name) && !/image|tts|embedding|audio|live/i.test(m.name)) ids.push(m.name.replace(/^models\//,''));
+        token=j.nextPageToken||''; }while(token);
+      s.fetchedModels=ids.sort(); save(); renderSettings(); toast(`Found ${ids.length} text models.`);
+    }catch(e){ $('#s_fetchmsg').textContent='Fetch failed: '+e.message; }
+  };
+  $('#main').querySelectorAll('.prices tr[data-m]').forEach(tr=>tr.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{
+    const id=tr.dataset.m; s.prices[id]=s.prices[id]||{}; const v=inp.value.trim(); s.prices[id][inp.dataset.k]= v===''?'':+v; save(); }));
+  $('#y_cid').onchange=async e=>{ SY.state.clientId=e.target.value.trim(); await saveSyncState(); };
+  $('#y_on')&&($('#y_on').onclick=()=>{ SY.state.clientId=$('#y_cid').value.trim(); connectDrive(); });
+  $('#y_now')&&($('#y_now').onclick=async()=>{ await syncNow(true); renderSettings(); });
+  $('#y_off')&&($('#y_off').onclick=disconnectDrive);
+  $('#s_export').onclick=async()=>{
+    const data={app:'gloam',version:1,exported:new Date().toISOString(),settings:{...s,apiKey:''},characters:S.characters,worlds:S.worlds,stories:S.stories};
+    download(`gloam-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data), 'application/json');
+  };
+  $('#s_import').onclick=()=>$('#s_file').click();
+  $('#s_file').onchange=async e=>{
+    const f=e.target.files[0]; if(!f)return;
+    try{ const d=JSON.parse(await f.text()); if(d.app!=='gloam') throw new Error('Not a Gloam backup.');
+      if(!confirm(`Import ${d.characters.length} characters, ${d.worlds.length} worlds and ${d.stories.length} stories? Items with the same ID are overwritten; everything else is kept.`)) return;
+      for(const c of d.characters) await DB.put('characters',c); for(const w of d.worlds) await DB.put('worlds',w); for(const st of d.stories) await DB.put('stories',st); scheduleSync();
+      await load(); toast('Imported.'); go('home');
+    }catch(err){ alert('Import failed: '+err.message); }
+  };
+}
+function download(name, content, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([content],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+
+/* ================= story view ================= */
+const ICON={
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  side:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>',
+};
+function openStory(id){ closeDrawers(); S.storyId=id; S.error=null; S.zeroView=false; S.view='story'; $('#app').classList.add('with-side'); closeSearch(); renderNav(); renderStory(); renderSide(); requestAnimationFrame(()=>{const sc=$('#scroll'); if(sc) sc.scrollTop=sc.scrollHeight;}); }
+
+function tokLine(a){
+  if(!a.usage) return a.stopped?`<div class="tok">stopped early · no usage reported</div>`:'';
+  const u=a.usage, pct=u.prompt?Math.round(100*u.cached/u.prompt):0, c=costOf(u,a.model);
+  return `<div class="tok"><b>in</b> ${fmt(u.prompt)} · <b>cached</b> <span class="${pct>=50?'hit':(u.prompt>8000?'miss':'')}">${fmt(u.cached)} (${pct}%)</span> · <b>out</b> ${fmt(u.out)}${u.thoughts?` · <b>think</b> ${fmt(u.thoughts)}`:''} · ${c==null?'cost ?':money(c)} · ${esc(a.model)}${a.finish&&a.finish!=='STOP'?` · <span class="miss">${esc(a.finish)}</span>`:''}</div>`;
+}
+function msgHTML(st,m,i){
+  const a=m.alts[m.sel||0]||{text:''}; const name=st.snapshot.charName||'You';
+  const isLast=i===st.messages.length-1;
+  const swipe = m.role==='model' && m.alts.length>1 ? `<span class="swipe"><button data-act="prev">‹</button>${(m.sel||0)+1}/${m.alts.length}<button data-act="next">›</button></span>`:'';
+  const acts = m.role==='model'
+    ? `<button data-act="regen">↻ Regenerate</button><button data-act="darker">☠ Darker</button><button data-act="edit">Edit</button><button data-act="branch">Branch from here</button><button data-act="rewind">Rewind to here</button><button data-act="copy">Copy</button>`
+    : `<button data-act="edit">Edit</button>${isLast?'':`<button data-act="branch">Branch from here</button>`}<button data-act="rewind">Rewind to here</button><button data-act="copy">Copy</button>`;
+  return `<div class="msg ${m.role}" id="m-${m.id}" data-i="${i}">
+    <div class="who"><span class="n">#${i+1}</span> ${m.role==='model'?'Narrator':esc(name)} ${swipe}</div>
+    <div class="prose ${a.pending?'cursor':''}">${md(a.text)}</div>
+    ${m.role==='model'?tokLine(a):''}
+    ${a.pending?'':`<div class="acts">${acts}</div>`}
+  </div>`;
+}
+function renderStory(keepScroll){
+  const st=story(); if(!st){ go('home'); return; }
+  if(inZero(st)) return renderZero(st, keepScroll);
+  const sc=$('#scroll'); const atBottom = !sc || (sc.scrollHeight-sc.scrollTop-sc.clientHeight<120);
+  const prevTop=sc?.scrollTop;
+  const cur=$('#input'); const draft = (cur && cur.dataset.sid===st.id) ? cur.value : (localStorage.getItem('draft:'+st.id)||'');
+  $('#main').innerHTML=`
+  <div class="storyhead"><div class="title">${esc(st.title)}</div>
+    <button class="iconbtn" id="openSearch" title="Find a message (⌘F)">${ICON.search}</button>
+    <button class="iconbtn" id="toggleSide" title="Story panel">${ICON.side}</button></div>
+  <div id="scroll"><div id="log">
+    ${st.messages.map((m,i)=>msgHTML(st,m,i)).join('')}
+    ${S.error?`<div class="err">${esc(S.error)}<div class="row" style="margin-top:8px"><button id="retry">Retry</button><button class="ghost" id="dismiss">Dismiss</button></div></div>`:''}
+  ${S.busy&&!S.locking?'<div style="height:75vh"></div>':''}
+  </div></div>
+  <div class="composer"><div class="inner">
+    <textarea id="input" data-sid="${st.id}" placeholder="What does ${esc(st.snapshot.charName||'your character')} do or say? (Leave empty to let the scene continue.)">${esc(draft)}</textarea>
+    <div class="row"><span class="kbd grow">⌘↩ send · ⌘F find</span>
+      ${S.busy?`<button id="stop" class="danger">■ Stop</button>`:`<button class="primary" id="send">Send</button>`}</div>
+  </div></div>`;
+  const nsc=$('#scroll');
+  applyScroll(nsc, keepScroll, prevTop, atBottom);
+  $('#openSearch').onclick=openSearch;
+  $('#toggleSide').onclick=toggleSide;
+  const ta=$('#input');
+  ta.oninput=()=>localStorage.setItem('draft:'+st.id, ta.value);
+  ta.onkeydown=e=>{ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); send(); } };
+  $('#send')&&($('#send').onclick=send);
+  $('#stop')&&($('#stop').onclick=()=>S.abort&&S.abort.abort());
+  $('#retry')&&($('#retry').onclick=()=>{ S.error=null; const last=st.messages[st.messages.length-1]; if(last?.role==='user') generate(st,st.messages.length-1); else if(last) regen(st.messages.length-1); });
+  $('#dismiss')&&($('#dismiss').onclick=()=>{S.error=null;renderStory();});
+  $('#log').querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>msgAction(+b.closest('.msg').dataset.i, b.dataset.act, b));
+}
+function renderZero(st, keepScroll){
+  const z=ensureZero(st); const checkin=st.phase!=='zero'; const name=st.snapshot.charName||'You';
+  const sc=$('#scroll'); const atBottom=!sc||(sc.scrollHeight-sc.scrollTop-sc.clientHeight<120); const prevTop=sc?.scrollTop;
+  const cur=$('#input'); const draft=(cur&&cur.dataset.sid===st.id)?cur.value:(localStorage.getItem('draft:'+st.id)||'');
+  let lastSession=null; const curMsgs=z.messages.filter(m=>m.session===z.session);
+  const lastGM=[...curMsgs].reverse().find(m=>m.role==='model');
+  const rows=z.messages.map(m=>{
+    let div='';
+    if(m.session!==lastSession){ div=`<div class="zdiv">${m.session===1?'Session Zero':'Check-in '+(m.session-1)}</div>`; lastSession=m.session; }
+    const old=m.session!==z.session;
+    const acts = (!m.pending && m===lastGM && !S.busy) ? `<div class="acts"><button data-z="regen">↻ Regenerate</button><button data-z="copy">Copy</button></div>` : '';
+    return div+`<div class="msg ${m.role} ${old?'old':''}" id="m-${m.id}">
+      <div class="who">${m.role==='model'?'GM · out of character':esc(name)+' · you'}</div>
+      <div class="prose ${m.pending?'cursor':''}">${md(m.text)}</div>
+      ${m.role==='model'?tokLine(m):''}${acts}</div>`;
+  }).join('');
+  const d=z.draft; const nSec=d?.secrets?d.secrets.split('\n').filter(x=>x.trim()).length:0;
+  const secretsUI = !z.secretsAllowed ? '' : (z.revealed||!hasSecrets(d?.secrets))
+    ? `<label>GM secrets <span style="text-transform:none;letter-spacing:0">(spoilers)</span></label><textarea id="pl_sec" rows="6">${esc(d?.secrets||'')}</textarea>`
+    : `<label>GM secrets</label><div class="row"><span class="grow" style="color:var(--dim)">🔒 The GM has planned ${nSec} hidden thread${nSec===1?'':'s'}. They go into the story without you reading them.</span><button id="pl_reveal" class="ghost">Reveal (spoilers)</button></div>`;
+  const plan = d ? `<div class="card plan" id="plan"><h3 style="font-family:var(--serif);font-weight:normal;margin:0 0 2px;font-size:20px">${checkin?'Updated campaign plan':'Campaign plan'}</h3>
+      <div class="hint">Edit anything before you ${checkin?'save it':'start'}. This becomes part of the story's cached setup.</div>
+      <label>Agreement</label><textarea id="pl_agr" rows="12">${esc(d.agreement)}</textarea>
+      ${secretsUI}
+      ${checkin?'':`<label>Opening scene</label><textarea id="pl_open" rows="4">${esc(d.opening)}</textarea>`}
+      <div class="row" style="margin-top:14px"><button class="primary" id="pl_go">${checkin?'Save to the story':'Start the story'}</button><button class="ghost" id="pl_more">Keep talking</button></div></div>` : '';
+  $('#main').innerHTML=`
+  <div class="storyhead"><div class="title">${esc(st.title)} <span style="color:var(--accent2);font-size:14px;font-family:var(--sans);letter-spacing:.08em;text-transform:uppercase">· ${checkin?'Check-in':'Session Zero'}</span></div>
+    ${checkin?`<button id="z_back">Back to the story</button>`:''}
+    <button class="iconbtn" id="toggleSide" title="Story panel">${ICON.side}</button></div>
+  <div id="scroll"><div id="log">
+    <div class="zbanner">Out of character. Nothing said here becomes part of the story. When you're happy, <b>Lock it in</b> and the GM writes up the plan for you to edit.
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="z_sec" ${z.secretsAllowed?'checked':''}> Let the GM keep secret twists from me</label></div>
+    ${checkin&&!curMsgs.length?`<div class="empty" style="padding:30px">What do you want to talk about? Pacing, a thread you want more of, something that isn't landing…</div>`:''}
+    ${rows}
+    ${S.locking?`<div class="empty cursor" style="padding:24px">The GM is writing up the plan</div>`:''}
+    ${plan}
+    ${S.error?`<div class="err">${esc(S.error)}<div class="row" style="margin-top:8px"><button class="ghost" id="dismiss">Dismiss</button></div></div>`:''}
+  ${S.busy&&!S.locking?'<div style="height:75vh"></div>':''}
+  </div></div>
+  <div class="composer"><div class="inner">
+    <textarea id="input" data-sid="${st.id}" placeholder="Talk to your GM out of character…">${esc(draft)}</textarea>
+    <div class="row"><span class="kbd grow">⌘↩ send</span>
+      ${S.busy?`<button id="stop" class="danger">■ Stop</button>`:`<button id="lock" ${curMsgs.some(m=>m.role==='model')?'':'disabled'}>Lock it in</button><button class="primary" id="send">Send</button>`}</div>
+  </div></div>`;
+  const nsc=$('#scroll'); applyScroll(nsc, keepScroll, prevTop, atBottom);
+  $('#toggleSide').onclick=toggleSide;
+  $('#z_back')&&($('#z_back').onclick=()=>{ if(S.busy)return; S.zeroView=false; renderStory(); renderSide(); });
+  $('#z_sec').onchange=async e=>{ z.secretsAllowed=e.target.checked; await saveStory(st); };
+  const ta=$('#input'); ta.oninput=()=>localStorage.setItem('draft:'+st.id,ta.value);
+  ta.onkeydown=e=>{ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); zeroSend(); } };
+  $('#send')&&($('#send').onclick=zeroSend);
+  $('#lock')&&($('#lock').onclick=()=>zeroGenerate(st,{lock:true}));
+  $('#stop')&&($('#stop').onclick=()=>S.abort&&S.abort.abort());
+  $('#dismiss')&&($('#dismiss').onclick=()=>{S.error=null;renderStory();});
+  $('#log').querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.z==='copy'){ navigator.clipboard.writeText(lastGM.text); toast('Copied.'); return; }
+    if(b.dataset.z==='regen'){ z.messages.splice(z.messages.indexOf(lastGM),1); await saveStory(st); zeroGenerate(st); }
+  });
+  if(d){
+    $('#pl_agr').oninput=e=>{ d.agreement=e.target.value; saveStory(st); };
+    $('#pl_sec')&&($('#pl_sec').oninput=e=>{ d.secrets=e.target.value; saveStory(st); });
+    $('#pl_open')&&($('#pl_open').oninput=e=>{ d.opening=e.target.value; saveStory(st); });
+    $('#pl_reveal')&&($('#pl_reveal').onclick=async()=>{ if(!confirm('Reveal the GM\'s secret plans? You can\'t un-see them.'))return; z.revealed=true; await saveStory(st); renderStory(); });
+    $('#pl_more').onclick=()=>$('#input').focus();
+    $('#pl_go').onclick=()=> checkin?applyCheckin(st):startFromPlan(st);
+  }
+}
+// 'anchor': put the start of the new reply near the top and leave it there while it streams.
+// 'stay': keep exactly where the reader is. true: jump to the bottom.
+function applyScroll(nsc, mode, prevTop, atBottom){
+  if(mode==='anchor'){ const el=document.getElementById('m-'+S.anchorId); if(el){ nsc.scrollTop=Math.max(0, el.offsetTop-Math.min(160, nsc.clientHeight*0.2)); return; } }
+  if(mode==='stay'){ nsc.scrollTop=prevTop||0; return; }
+  if(mode===true || atBottom) nsc.scrollTop=nsc.scrollHeight; else nsc.scrollTop=prevTop||0;
+}
+function updateStreaming(id,text){ const el=document.querySelector(`#m-${CSS.escape(id)} .prose`); if(!el) return; el.innerHTML=md(text);
+  if(S.settings.look?.follow){ const sc=$('#scroll'); if(sc && sc.scrollHeight-sc.scrollTop-sc.clientHeight<220) sc.scrollTop=sc.scrollHeight; } }
+
+async function msgAction(i, act){
+  const st=story(); const m=st.messages[i]; if(S.busy && act!=='copy') return;
+  if(act==='prev'||act==='next'){ m.sel=((m.sel||0)+(act==='next'?1:-1)+m.alts.length)%m.alts.length; await saveStory(st); renderStory(); renderSide(); return; }
+  if(act==='regen') return regen(i);
+  if(act==='darker') return regen(i, DARKER_STEER);
+  if(act==='copy'){ navigator.clipboard.writeText(textOf(m)); toast('Copied.'); return; }
+  if(act==='rewind'){ const n=st.messages.length-1-i; if(!n){ toast('Already the latest message.'); return; } if(!confirm(`Delete the ${n} message${n>1?'s':''} after #${i+1}? (Branch first if you want to keep them.)`)) return; st.messages.splice(i+1); await saveStory(st); renderNav(); renderStory(); renderSide(); return; }
+  if(act==='branch'){
+    const nb=JSON.parse(JSON.stringify(st)); nb.id=uid(); nb.title=st.title+' (branch)'; nb.created=Date.now(); nb.messages=nb.messages.slice(0,i+1);
+    nb.messages.forEach(x=>x.id=uid());
+    S.stories.push(nb); await saveStory(nb); openStory(nb.id); toast('Branched. The original story is untouched.'); return;
+  }
+  if(act==='edit'){
+    const el=document.getElementById('m-'+m.id); el.classList.add('editing');
+    const pr=el.querySelector('.prose'); const h=Math.max(120,pr.offsetHeight+30);
+    pr.outerHTML=`<textarea class="edit" style="height:${h}px;font-family:var(--story-font);font-size:calc(var(--story-size)*.9)">${esc(textOf(m))}</textarea><div class="row" style="margin-top:6px"><button class="primary" data-e="save">Save</button><button class="ghost" data-e="cancel">Cancel</button>${m.role==='user'&&i===st.messages.length-1?'':`<span class="hint">Editing older text breaks the cache from this point.</span>`}</div>`;
+    el.querySelector('[data-e=cancel]').onclick=()=>renderStory();
+    el.querySelector('[data-e=save]').onclick=async()=>{
+      const v=el.querySelector('textarea.edit').value;
+      if(i < st.messages.length-2 && !cacheWarn(`Edit message #${i+1}?`)) return;
+      m.alts[m.sel||0].text=v; await saveStory(st); renderStory();
+    };
+  }
+}
+
+/* ================= side panel ================= */
+function renderSide(){
+  const st=story(); if(!st||S.view!=='story'){ $('#side').innerHTML=''; return; }
+  const t=storyTotals(st); const hit=t.prompt?t.cached/t.prompt:0;
+  const name=st.snapshot.charName||'Character';
+  const zero=inZero(st);
+  const statsHTML=`<h4>Tokens & cost</h4>
+  <div class="stats">
+    <div><span>Requests</span><span>${fmt(t.req)}</span></div>
+    <div><span>Context now</span><span>${t.last?fmt(t.last.usage.prompt):'–'}</span></div>
+    <div><span>Input total</span><span>${fmt(t.prompt)}</span></div>
+    <div><span>…from cache</span><span>${fmt(t.cached)}</span></div>
+    <div><span>Output</span><span>${fmt(t.out)}</span></div>
+    <div><span>Thinking</span><span>${fmt(t.thoughts)}</span></div>
+    <div><span>Est. cost</span><span>${t.req?money(t.cost)+(t.costKnown?'':' +?'):'–'}</span></div>
+    <div><span>Cache hit rate</span><span>${t.prompt?Math.round(hit*100)+'%':'–'}</span></div>
+  </div>
+  <div class="bar"><i style="width:${Math.round(hit*100)}%"></i></div>`;
+  if(zero){
+    $('#side').innerHTML=`<h4>Model</h4><select id="p_model">${modelOptions(st.model)}</select>
+    <div class="hint" style="margin-top:6px">${st.phase!=='zero'?'Check-ins send the story so far, so the GM knows what has happened. That part reuses the cache.':'Session Zero chat is not sent during the story. Only the plan you lock in is.'}</div>
+    ${statsHTML}
+    <h4>Story</h4><div class="row" style="flex-wrap:wrap"><button id="p_setup">Setup & rules</button><button id="p_rename" class="ghost">Rename</button><button id="p_del" class="ghost danger">Delete</button></div>`;
+    $('#p_model').onchange=async e=>{ st.model=e.target.value; await saveStory(st); };
+    $('#p_setup').onclick=()=>openSetup(st);
+    $('#p_rename').onclick=async()=>{ const v=prompt('Story title',st.title); if(v){ st.title=v.trim(); await saveStory(st); renderNav(); renderStory(); } };
+    $('#p_del').onclick=async()=>{ if(!confirm(`Delete "${st.title}" permanently?`))return; S.stories=S.stories.filter(x=>x!==st); await delRec('stories',st.id); go('home'); };
+    return;
+  }
+  $('#side').innerHTML=`
+  <h4>Model</h4><select id="p_model">${modelOptions(st.model)}</select>
+  <button id="p_checkin" style="width:100%;margin-top:10px">Check in with the GM (out of character)</button>
+  <h4>${esc(name)} — current state</h4>
+  <textarea id="p_state" placeholder="Injuries, inventory, money, who she trusts, what she's hiding… Sent fresh every turn at the end of the prompt, so editing it never breaks the cache.">${esc(st.state)}</textarea>
+  <h4>Director's note</h4>
+  <textarea id="p_dir" placeholder="Out-of-character steering, e.g. 'The innkeeper is lying.' 'Don't let her off easy.' 'Time-skip to nightfall.'">${esc(st.director)}</textarea>
+  <label class="chk"><input type="checkbox" id="p_keep" ${st.directorKeep?'checked':''}> Keep for every turn (otherwise it's used once, then cleared)</label>
+  <label class="chk"><input type="checkbox" id="p_choices" ${st.choices?'checked':''}> Narrator suggests 3 options each turn</label>
+  ${statsHTML}
+  <div class="hint">Includes every swipe and Session Zero message. Implicit caching is automatic but not guaranteed; a low rate after an edit is normal for one turn.</div>
+  <h4>Story</h4>
+  <div class="row" style="flex-wrap:wrap"><button id="p_setup">Setup & rules</button><button id="p_md">Export .md</button></div>
+  <div class="row" style="margin-top:8px"><button id="p_rename" class="ghost">Rename</button><button id="p_del" class="ghost danger">Delete story</button></div>`;
+  $('#p_model').onchange=async e=>{ st.model=e.target.value; await saveStory(st); toast('Model switched. The first reply on a new model starts a fresh cache.'); };
+  $('#p_state').oninput=e=>{ st.state=e.target.value; saveStory(st); };
+  $('#p_dir').oninput=e=>{ st.director=e.target.value; saveStory(st); };
+  $('#p_keep').onchange=e=>{ st.directorKeep=e.target.checked; saveStory(st); };
+  $('#p_choices').onchange=e=>{ st.choices=e.target.checked; saveStory(st); };
+  $('#p_rename').onclick=async()=>{ const v=prompt('Story title',st.title); if(v){ st.title=v.trim(); await saveStory(st); renderNav(); renderStory(); } };
+  $('#p_del').onclick=async()=>{ if(!confirm(`Delete "${st.title}" permanently?`))return; S.stories=S.stories.filter(x=>x!==st); await delRec('stories',st.id); go('home'); };
+  $('#p_md').onclick=()=>{ const out=`# ${st.title}\n\n`+st.messages.map(m=>m.role==='model'?textOf(m):`> **${name}:** ${textOf(m).replace(/\n/g,'\n> ')}`).join('\n\n---\n\n'); download(st.title.replace(/[^\w\- ]+/g,'')+'.md',out,'text/markdown'); };
+  $('#p_setup').onclick=()=>openSetup(st);
+  $('#p_checkin').onclick=openCheckin;
+}
+function openSetup(st){
+  const sn=st.snapshot;
+  $('#mbox').innerHTML=`<h2>Story setup</h2><div class="hint">This is the frozen, cached start of every request. Changing it re-bills the whole context once.</div>
+  <label>Narrator rules</label><textarea id="x_gm" rows="10">${esc(sn.gm)}</textarea>
+  <label>World — ${esc(sn.worldName||'none')}</label><textarea id="x_world" rows="8">${esc(sn.worldText)}</textarea>
+  <label>Character core — ${esc(sn.charName)}</label><textarea id="x_core" rows="6">${esc(sn.core)}</textarea>
+  <label>Genre version — ${esc(sn.variantName||'none')}</label><textarea id="x_var" rows="6">${esc(sn.variantText)}</textarea>
+  <label>Campaign agreement (from Session Zero)</label><textarea id="x_agr" rows="7" placeholder="Empty if you skipped Session Zero.">${esc(sn.agreement||'')}</textarea>
+  <label>GM secrets</label>
+  <div id="x_secwrap">${hasSecrets(sn.secrets)?`<div class="row"><span class="grow" style="color:var(--dim)">🔒 Hidden. Revealing shows spoilers.</span><button class="ghost" id="x_reveal">Reveal</button></div>`:`<textarea id="x_sec" rows="5" placeholder="Optional hidden plans for the GM.">${esc(sn.secrets||'')}</textarea>`}</div>
+  <div class="row" style="margin-top:16px"><button class="primary" id="x_save">Save</button><button class="ghost" id="x_cancel">Cancel</button></div>`;
+  $('#modal').classList.add('open');
+  $('#x_cancel').onclick=()=>$('#modal').classList.remove('open');
+  $('#x_reveal')&&($('#x_reveal').onclick=()=>{ $('#x_secwrap').innerHTML=`<textarea id="x_sec" rows="6">${esc(sn.secrets||'')}</textarea>`; });
+  $('#x_save').onclick=async()=>{
+    const nv={gm:$('#x_gm').value, worldText:$('#x_world').value, core:$('#x_core').value, variantText:$('#x_var').value, agreement:$('#x_agr').value};
+    if($('#x_sec')) nv.secrets=$('#x_sec').value;
+    for(const k of ['agreement','secrets']) if(sn[k]==null) sn[k]='';
+    const changed=Object.keys(nv).some(k=>nv[k]!==sn[k]);
+    if(changed && st.messages.length>1 && !cacheWarn('Change the story setup?')) return;
+    Object.assign(sn,nv); await saveStory(st); $('#modal').classList.remove('open'); toast('Setup saved.');
+  };
+}
+
+/* ================= search drawer ================= */
+let qSel=-1;
+function openSearch(){ if(S.view!=='story' || inZero(story())) return; $('#search').classList.add('open'); const q=$('#q'); q.value=''; runSearch(); setTimeout(()=>q.focus(),30); }
+function closeSearch(){ $('#search').classList.remove('open'); }
+function snippet(text, q){
+  const flat=text.replace(/\s+/g,' ').trim();
+  if(!q){ const w=flat.split(' '); return esc(w.slice(0,12).join(' '))+(w.length>12?'…':''); }
+  const i=flat.toLowerCase().indexOf(q.toLowerCase()); if(i<0) return esc(flat.slice(0,80));
+  const s=Math.max(0,i-30), e=Math.min(flat.length,i+q.length+50);
+  return (s>0?'…':'')+esc(flat.slice(s,i))+'<mark>'+esc(flat.slice(i,i+q.length))+'</mark>'+esc(flat.slice(i+q.length,e))+(e<flat.length?'…':'');
+}
+function runSearch(){
+  const st=story(); if(!st) return; const q=$('#q').value.trim(); const name=st.snapshot.charName||'You';
+  const rows=st.messages.map((m,i)=>({m,i,t:textOf(m)})).filter(r=>!q || r.t.toLowerCase().includes(q.toLowerCase()));
+  $('#qcount').textContent = q ? `${rows.length} of ${st.messages.length} messages` : `${st.messages.length} messages`;
+  $('#qres').innerHTML=rows.map(r=>`<div class="r ${r.m.role==='user'?'u':''}" data-i="${r.i}"><span class="n">#${r.i+1}</span><span class="t"><b style="font-weight:normal;color:var(--faint)">${r.m.role==='model'?'N':esc(name.slice(0,1))}</b> ${snippet(r.t,q)}</span></div>`).join('');
+  qSel=-1;
+  $('#qres').querySelectorAll('.r').forEach(el=>el.onclick=()=>jumpTo(+el.dataset.i));
+}
+function jumpTo(i){
+  const st=story(); const m=st.messages[i]; const el=document.getElementById('m-'+m.id); if(!el) return;
+  el.scrollIntoView({behavior:'smooth',block:'start'}); el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),1800);
+}
+$('#q').oninput=runSearch;
+$('#q').onkeydown=e=>{
+  const items=[...$('#qres').querySelectorAll('.r')];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); qSel=Math.max(0,Math.min(items.length-1,qSel+(e.key==='ArrowDown'?1:-1))); items.forEach((x,j)=>x.classList.toggle('sel',j===qSel)); items[qSel]?.scrollIntoView({block:'nearest'}); }
+  if(e.key==='Enter'){ const it=items[qSel>=0?qSel:0]; if(it) jumpTo(+it.dataset.i); }
+};
+$('#closeSearch').onclick=closeSearch;
+$('#menuBtn').onclick=()=>{ document.body.classList.remove('side-open'); document.body.classList.toggle('nav-open'); };
+$('#scrim').onclick=closeDrawers;
+// Touch screens have no hover: tap a message to show its actions.
+$('#main').addEventListener('click',e=>{
+  if(!window.matchMedia('(hover:none)').matches) return;
+  if(e.target.closest('button,textarea,input,a,.swipe')) return;
+  const m=e.target.closest('.msg'); if(!m) return;
+  const was=m.classList.contains('show-acts');
+  document.querySelectorAll('.msg.show-acts').forEach(x=>x.classList.remove('show-acts'));
+  if(!was) m.classList.add('show-acts');
+});
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='f' && S.view==='story'){ e.preventDefault(); openSearch(); }
+  if(e.key==='Escape'){ closeSearch(); $('#modal').classList.remove('open'); }
+});
+$('#modal').onclick=e=>{ if(e.target.id==='modal') $('#modal').classList.remove('open'); };
+document.querySelectorAll('.navbtns button').forEach(b=>b.onclick=()=>go(b.dataset.view));
+$('#themeBtn').onclick=async()=>{ const L=S.settings.look=S.settings.look||{...DEFAULT_LOOK}; const order=THEMES.map(t=>t[0]); L.theme=order[(order.indexOf(L.theme||'dark')+1)%order.length]; applyLook(); await saveSettings(); if(S.view==='settings') renderSettings(); };
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>applyLook());
+window.addEventListener('beforeunload',e=>{ if(S.busy){ e.preventDefault(); e.returnValue=''; } });
+
+/* ================= Google Drive sync =================
+   Each character, world and story is its own JSON file in Drive's hidden app folder
+   (scope drive.appdata: Gloam can't see anything else in your Drive). The record's
+   `updated` time rides along in appProperties so a sync only downloads what changed.
+   The API key is never synced. */
+const GOOGLE_CLIENT_ID = '';   // filled in once your Google Cloud client is set up
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SYNC_KEYS = ['model','thinking','temperature','maxTokens','safety','prices','customModels','fetchedModels','gm','look'];
+const SY = { state:null, token:null, exp:0, client:null, waiters:[], running:false, again:false, timer:null, status:'', err:'' };
+const clientId = ()=> (SY.state?.clientId || GOOGLE_CLIENT_ID || '').trim();
+const syncOn = ()=> !!(SY.state?.connected && clientId());
+async function saveSyncState(){ await DB.put('kv', SY.state); }
+function setSync(status, err=''){ SY.status=status; SY.err=err; renderSyncBadge(); }
+function renderSyncBadge(){
+  const b=document.getElementById('syncBtn'); if(!b) return;
+  if(!syncOn()){ b.style.display='none'; return; }
+  b.style.display='';
+  const ago=SY.state.lastSync?timeAgo(SY.state.lastSync):'never';
+  b.textContent = SY.status==='syncing' ? '⟳ Syncing…' : SY.status==='auth' ? '⚠ Tap to sync with Drive' : SY.status==='error' ? '⚠ Sync failed — tap to retry' : `☁ Synced ${ago}`;
+  b.title = SY.err || 'Sync with Google Drive now';
+  b.classList.toggle('warn', SY.status==='auth'||SY.status==='error');
+}
+function timeAgo(t){ const s=(Date.now()-t)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago'; if(s<86400) return Math.floor(s/3600)+' h ago'; return new Date(t).toLocaleDateString(); }
+
+function loadGIS(){
+  if(window.google?.accounts?.oauth2) return Promise.resolve();
+  if(SY.gisPromise) return SY.gisPromise;
+  SY.gisPromise=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='https://accounts.google.com/gsi/client'; sc.async=true; sc.onload=()=>res(); sc.onerror=()=>{SY.gisPromise=null; rej(new Error("Couldn't load Google sign-in. Check your connection."));}; document.head.appendChild(sc); });
+  return SY.gisPromise;
+}
+function tokenClient(){
+  if(SY.client && SY.clientFor===clientId()) return SY.client;
+  SY.clientFor=clientId();
+  SY.client=google.accounts.oauth2.initTokenClient({ client_id:clientId(), scope:DRIVE_SCOPE,
+    callback:r=>{ const w=SY.waiters.splice(0);
+      if(r.error){ w.forEach(x=>x.rej(new Error(r.error_description||r.error))); return; }
+      SY.token=r.access_token; SY.exp=Date.now()+((+r.expires_in||3600)-120)*1000;
+      try{ sessionStorage.setItem('gloam-token',JSON.stringify({t:SY.token,e:SY.exp})); }catch(e){}
+      w.forEach(x=>x.res(SY.token)); },
+    error_callback:e=>{ SY.waiters.splice(0).forEach(x=>x.rej(new Error(e?.type==='popup_closed'?'Sign-in window was closed.':(e?.message||'Google sign-in failed.')))); } });
+  return SY.client;
+}
+const haveToken = ()=> SY.token && Date.now()<SY.exp;
+// Must be called from a click/tap: it may open Google's sign-in popup.
+// Stays synchronous until the popup is requested, so the browser still counts it as part of the tap.
+function getTokenInteractive(first){
+  if(haveToken()) return Promise.resolve(SY.token);
+  if(location.protocol==='file:') return Promise.reject(new Error('Drive sync only works when Gloam is opened from its web address, not as a file.'));
+  const ask=()=>new Promise((res,rej)=>{ SY.waiters.push({res,rej}); tokenClient().requestAccessToken({prompt:first?'consent':''}); });
+  if(window.google?.accounts?.oauth2) return ask();
+  return loadGIS().then(ask);
+}
+async function gfetch(url, opt={}){
+  const r=await fetch(url,{...opt, headers:{...(opt.headers||{}), Authorization:'Bearer '+SY.token}});
+  if(r.status===401){ SY.token=null; SY.exp=0; const e=new Error('auth'); e.auth=true; throw e; }
+  if(!r.ok){ let t=await r.text(); try{ t=JSON.parse(t).error.message; }catch(e){} throw new Error(`Drive error ${r.status}: ${t}`); }
+  return r;
+}
+async function driveList(){
+  const out={}; let pt='';
+  do{ const r=await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt?'&pageToken='+encodeURIComponent(pt):''}`);
+    const j=await r.json(); for(const f of j.files||[]) out[f.name]={id:f.id, updated:+(f.appProperties?.updated||0)}; pt=j.nextPageToken||''; }while(pt);
+  return out;
+}
+async function driveUpload(name, fileId, obj){
+  const meta = fileId ? {appProperties:{updated:String(obj.updated||0)}} : {name, parents:['appDataFolder'], appProperties:{updated:String(obj.updated||0)}};
+  const b='gloam'+Math.random().toString(36).slice(2);
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(obj)}\r\n--${b}--`;
+  const url = fileId ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id` : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id`;
+  const r=await gfetch(url,{method:fileId?'PATCH':'POST', headers:{'Content-Type':'multipart/related; boundary='+b}, body});
+  return (await r.json()).id;
+}
+async function driveGet(fileId){ return (await gfetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).json(); }
+
+function syncableSettings(){ const o={id:'settings', updated:S.settings.updated||0}; for(const k of SYNC_KEYS) o[k]=S.settings[k]; return o; }
+function scheduleSync(delay=4000){ if(!syncOn()) return; clearTimeout(SY.timer); SY.timer=setTimeout(()=>syncNow(false), delay); }
+
+async function syncNow(interactive){
+  if(!syncOn()) return;
+  if(SY.running){ SY.again=true; return; }
+  if(!haveToken()){
+    if(!interactive){ setSync('auth'); return; }
+    try{ await getTokenInteractive(false); }catch(e){ setSync('error', e.message); return; }
+  }
+  SY.running=true; setSync('syncing');
+  const changed={stories:new Set(), other:false, settings:false};
+  try{
+    const remote=await driveList();
+    const files=SY.state.files=SY.state.files||{};
+    const local={};
+    for(const store of ['characters','worlds','stories']) for(const rec of await DB.all(store)) local[`${store}-${rec.id}.json`]={store, rec};
+    local['settings.json']={store:'settings', rec:syncableSettings()};
+    const names=new Set([...Object.keys(local), ...Object.keys(remote)]);
+    for(const name of names){
+      const L=local[name], R=remote[name], base=files[name]?.updated||0;
+      const lu=L?(L.rec.updated||0):-1, ru=R?R.updated:-1;
+      const store = L?.store || name.split('-')[0].replace('.json','');
+      // never touch the story that is being written right now
+      if(store==='stories' && S.busy && L && L.rec.id===S.storyId){ SY.again=true; continue; }
+      if(L && R && lu===ru){ files[name]={fileId:R.id, updated:ru}; continue; }
+      if(L && (!R || lu>ru)){
+        // both sides changed a story since the last sync: keep the other device's version and save ours as a copy
+        if(R && store==='stories' && lu>base && ru>base && base>0 && !L.rec.deleted){
+          const theirs=await driveGet(R.id);
+          await keepConflictCopy(L.rec, theirs); changed.stories.add(L.rec.id); changed.other=true;
+          files[name]={fileId:R.id, updated:theirs.updated||ru}; continue;
+        }
+        const id=await driveUpload(name, R?.id, L.rec); files[name]={fileId:id, updated:lu}; continue;
+      }
+      // remote is newer or only exists remotely
+      const theirs=await driveGet(R.id);
+      if(L && store==='stories' && lu>base && base>0 && !theirs.deleted && !L.rec.deleted){
+        await keepConflictCopy(L.rec, theirs); changed.stories.add(L.rec.id); changed.other=true;
+      } else if(store==='settings'){
+        for(const k of SYNC_KEYS) if(theirs[k]!==undefined) S.settings[k]=theirs[k];
+        S.settings.updated=theirs.updated; await DB.put('kv',S.settings); applyLook(); changed.settings=true;
+      } else {
+        await DB.put(store, theirs); if(store==='stories') changed.stories.add(theirs.id); changed.other=true;
+      }
+      files[name]={fileId:R.id, updated:theirs.updated||ru};
+    }
+    SY.state.lastSync=Date.now(); await saveSyncState(); setSync('ok');
+  }catch(e){
+    if(e.auth) setSync('auth'); else setSync('error', e.message);
+  }finally{
+    SY.running=false;
+    if(changed.other||changed.settings) await refreshAfterSync(changed);
+    if(SY.again){ SY.again=false; scheduleSync(1500); }
+  }
+}
+async function keepConflictCopy(mine, theirs){
+  await DB.put('stories', theirs);
+  const copy=JSON.parse(JSON.stringify(mine)); copy.id=uid(); copy.title=(mine.title||'Untitled')+' (conflict copy)'; copy.updated=Date.now();
+  copy.messages.forEach(m=>m.id=uid());
+  await DB.put('stories', copy); SY.again=true;  // upload the copy on the next pass
+  toast(`"${mine.title}" was changed on two devices. The other device's version is kept; yours is saved as a conflict copy.`);
+}
+async function refreshAfterSync(changed){
+  const prevStory=S.storyId; const activeChanged=changed.stories.has(prevStory);
+  await reloadLists();
+  if(S.view==='story'){
+    if(!story()){ go('home'); return; }
+    renderNav();
+    if(activeChanged && !S.busy){ renderStory('stay'); renderSide(); }
+  } else if(S.view!=='settings') { renderNav(); render(); }
+  else renderNav();
+}
+async function reloadLists(){
+  const live=a=>a.filter(x=>!x.deleted);
+  S.characters=live(await DB.all('characters')); S.worlds=live(await DB.all('worlds')); S.stories=live(await DB.all('stories'));
+}
+async function connectDrive(){
+  if(!clientId()){ toast('Paste your Google Client ID first.'); return; }
+  try{ await getTokenInteractive(true); SY.state.connected=true;
+    // this device's existing settings should win over defaults on a fresh device
+    if(!S.settings.updated && (S.stories.length||S.characters.length)){ S.settings.updated=Date.now(); await DB.put('kv',S.settings); }
+    await saveSyncState(); toast('Connected to Google Drive.'); await syncNow(true); if(S.view==='settings') renderSettings(); }
+  catch(e){ alert('Could not connect: '+e.message); }
+}
+async function disconnectDrive(){
+  if(!confirm('Stop syncing this device? Your stories stay here and in Drive.')) return;
+  try{ if(SY.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(SY.token,()=>{}); }catch(e){}
+  SY.token=null; SY.exp=0; try{ sessionStorage.removeItem('gloam-token'); }catch(e){}
+  SY.state.connected=false; await saveSyncState(); renderSyncBadge(); if(S.view==='settings') renderSettings();
+}
+
+/* ================= boot ================= */
+async function load(){
+  const kv=await DB.all('kv'); S.settings=Object.assign(defaultSettings(), kv.find(x=>x.k==='settings')||{});
+  for(const [id,p] of Object.entries(DEFAULT_PRICES)) if(!S.settings.prices[id]) S.settings.prices[id]={...p};
+  const live=a=>a.filter(x=>!x.deleted);
+  S.characters=live(await DB.all('characters')); S.worlds=live(await DB.all('worlds')); S.stories=live(await DB.all('stories'));
+  SY.state=Object.assign({k:'sync', connected:false, clientId:'', files:{}, lastSync:0}, kv.find(x=>x.k==='sync')||{});
+  // clean up any reply left half-written by a closed tab
+  for(const st of S.stories){ let dirty=false; for(const m of st.messages) for(const a of m.alts) if(a.pending){ delete a.pending; a.stopped=true; dirty=true; } if(dirty) await DB.put('stories',st); }
+}
+(async()=>{
+  try{ await DB.open(); await load(); applyLook(); }catch(e){ document.body.innerHTML=`<div class="err" style="margin:40px">Couldn't open storage: ${esc(e.message)}. Try opening this file in Chrome.</div>`; return; }
+  if(navigator.storage?.persist) navigator.storage.persist().catch(()=>{});
+  try{ const t=JSON.parse(sessionStorage.getItem('gloam-token')||'null'); if(t&&t.e>Date.now()){ SY.token=t.t; SY.exp=t.e; } }catch(e){}
+  $('#syncBtn').onclick=()=>syncNow(true);
+  renderSyncBadge();
+  if(syncOn()){ loadGIS().catch(()=>{}); syncNow(false); setInterval(()=>{ if(haveToken()) syncNow(false); else renderSyncBadge(); }, 5*60*1000); }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && syncOn()) syncNow(false); });
+  if(!S.settings.apiKey) go('settings'); else if(S.stories.length){ openStory([...S.stories].sort((a,b)=>b.updated-a.updated)[0].id); } else go('home');
+})();
+</script>
+</body>
+</html>
