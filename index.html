@@ -211,6 +211,8 @@ const DEFAULT_MODELS = [
   {id:'gemini-4-hydrogen',     label:'Gemini 4 Hydrogen'},
   {id:'gemini-3.1-pro-preview',label:'Gemini 3.1 Pro (preview)'},
   {id:'gemini-3.1-flash-lite', label:'Gemini 3.1 Flash-Lite'},
+  {id:'claude-opus-5-5',       label:'Claude Opus 5.5'},
+  {id:'claude-sonnet-5-5',     label:'Claude Sonnet 5.5'},
 ];
 // USD per 1M tokens. Edit in Settings. tier = prompt size above which the *2 prices apply.
 const DEFAULT_PRICES = {
@@ -220,6 +222,9 @@ const DEFAULT_PRICES = {
   'gemini-4-hydrogen':     {in:'',   cached:'',    out:''},
   'gemini-3.1-pro-preview':{in:2,    cached:0.2,   out:12, tier:200000, in2:4, cached2:0.4, out2:18},
   'gemini-3.1-flash-lite': {in:0.25, cached:0.025, out:1.5},
+  // Claude: cache reads are 0.05x input on Opus/Sonnet 5.5; cache writes are billed at 2x (1h) or 1.25x (5 min) input.
+  'claude-opus-5-5':       {in:4,    cached:0.2,   out:20},
+  'claude-sonnet-5-5':     {in:2,    cached:0.1,   out:10},
 };
 const DEFAULT_GM = `You are the Narrator and Game Master of an interactive, choose-your-own-adventure story. The player controls exactly one character: {{char}}. You control everything else: the world, every NPC, the weather, consequences, fate.
 
@@ -330,7 +335,12 @@ function allModels(){
   for(const id of [...S.settings.customModels, ...S.settings.fetchedModels]) if(!seen.has(id)){ seen.add(id); m.push({id,label:id}); }
   return m;
 }
-function modelOptions(sel){ return allModels().map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.label)}</option>`).join(''); }
+const isClaude = id => /^claude-/.test(id||'');
+function modelOptions(sel){
+  const opt=m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.label)}</option>`;
+  const all=allModels(); const c=all.filter(m=>isClaude(m.id)), g=all.filter(m=>!isClaude(m.id));
+  return `<optgroup label="Gemini">${g.map(opt).join('')}</optgroup><optgroup label="Claude">${c.map(opt).join('')}</optgroup>`;
+}
 
 /* ================= markdown-lite ================= */
 function md(t){
@@ -349,8 +359,8 @@ function costOf(u, model){
   if(!u) return null; const p=S.settings.prices[model]; if(!p||p.in===''||p.in==null) return null;
   const big = p.tier && u.prompt>p.tier;
   const pin=+(big?p.in2:p.in), pc=+(big?(p.cached2??p.cached):p.cached), pout=+(big?p.out2:p.out);
-  const cached=u.cached||0, fresh=Math.max(0,(u.prompt||0)-cached), out=(u.out||0)+(u.thoughts||0);
-  return (fresh*pin + cached*(isNaN(pc)?pin:pc) + out*pout)/1e6;
+  const cached=u.cached||0, write=u.write||0, fresh=Math.max(0,(u.prompt||0)-cached-write), out=(u.out||0)+(u.thoughts||0);
+  return (fresh*pin + cached*(isNaN(pc)?pin:pc) + write*pin*(u.writeMult||1) + out*pout)/1e6;
 }
 function storyTotals(st){
   const t={req:0,prompt:0,cached:0,out:0,thoughts:0,cost:0,costKnown:true,last:null};
@@ -419,6 +429,46 @@ function buildContents(st, uptoUser, extraSteer){
 }
 
 /* ================= Gemini API ================= */
+function callModel(args){ return isClaude(args.model) ? callClaude(args) : callGemini(args); }
+
+/* ================= Claude (Anthropic API) =================
+   Same prompt order as Gemini, but Claude's cache is explicit: Gloam marks two
+   breakpoints, the frozen setup (system) and the last narrator reply before your
+   new turn. Everything up to the newest breakpoint is reused next turn. */
+async function callClaude({model, system, contents, onText, signal}){
+  const set=S.settings; if(!set.anthropicKey) throw new Error('No Anthropic API key yet. Add it in Settings to use Claude models.');
+  const ttl=set.claudeTTL==='5m'?undefined:'1h';
+  const cc = ttl ? {type:'ephemeral', ttl} : {type:'ephemeral'};
+  const messages=contents.map(c=>({role:c.role==='model'?'assistant':'user', content:[{type:'text', text:c.parts.map(p=>p.text).join('')}]}));
+  // breakpoint on the last assistant message that comes before the final user turn
+  for(let i=messages.length-2;i>=0;i--) if(messages[i].role==='assistant'){ messages[i].content[0].cache_control=cc; break; }
+  const body={ model, max_tokens:+set.claudeMax||16000, stream:true,
+    system:[{type:'text', text:system, cache_control:cc}], messages };
+  if(set.claudeEffort) body.output_config={effort:set.claudeEffort};
+  if(set.claudeNoThink && /sonnet/.test(model)) body.thinking={type:'between_tools'};
+  const res=await fetch('https://api.anthropic.com/v1/messages',{ method:'POST', signal,
+    headers:{'content-type':'application/json','x-api-key':set.anthropicKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify(body) });
+  if(!res.ok){ let t=await res.text(); try{ t=JSON.parse(t).error.message; }catch(e){} throw new Error(`Claude API error ${res.status}: ${t}`); }
+  const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', text='', start=null, outTok=0, finish=null;
+  while(true){
+    const {value,done}=await reader.read(); if(done) break;
+    buf+=dec.decode(value,{stream:true}); let i;
+    while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
+      if(!line.startsWith('data:')) continue;
+      let o; try{ o=JSON.parse(line.slice(5)); }catch(e){ continue; }
+      if(o.type==='message_start') start=o.message?.usage||null;
+      else if(o.type==='content_block_delta' && o.delta?.type==='text_delta'){ text+=o.delta.text; onText&&onText(text); }
+      else if(o.type==='message_delta'){ if(o.usage?.output_tokens!=null) outTok=o.usage.output_tokens; if(o.delta?.stop_reason) finish=o.delta.stop_reason; }
+      else if(o.type==='error') throw new Error('Claude API error: '+(o.error?.message||'unknown'));
+    }
+  }
+  const read=start?.cache_read_input_tokens||0, write=start?.cache_creation_input_tokens||0, fresh=start?.input_tokens||0;
+  const u = start ? { prompt:fresh+read+write, cached:read, write, writeMult: ttl?2:1.25, out:outTok, thoughts:0 } : null;
+  return { text, usage:u, finish: finish==='end_turn'?'STOP':(finish||'').toUpperCase() };
+}
+
 async function callGemini({model, system, contents, onText, signal}){
   const set=S.settings; if(!set.apiKey) throw new Error('No API key yet. Add your Gemini API key in Settings.');
   const gen={ temperature:+set.temperature, maxOutputTokens:+set.maxTokens };
@@ -461,7 +511,7 @@ async function generate(st, userIdx, {replaceAt=null, steer=null}={}){
   target.sel=altIndex;
   S.anchorId=target.id; renderStory('anchor');
   try{
-    const r=await callGemini({ model:st.model, system:buildSystem(st), contents:buildContents(st,userIdx,steer), signal:S.abort.signal,
+    const r=await callModel({ model:st.model, system:buildSystem(st), contents:buildContents(st,userIdx,steer), signal:S.abort.signal,
       onText:t=>{ target.alts[altIndex].text=t; updateStreaming(target.id,t); } });
     const a=target.alts[altIndex]; a.text=r.text; a.usage=r.usage; a.finish=r.finish; delete a.pending;
     if(!r.text.trim()){ S.error=`The model returned no text (finish reason: ${r.finish||'unknown'}). Try regenerating, another model, or the safety setting.`; }
@@ -515,7 +565,7 @@ async function zeroGenerate(st,{lock=false}={}){
   if(target){ S.anchorId=target.id; renderStory('anchor'); } else renderStory(true);
   renderSide();
   try{
-    const r=await callGemini({ model:st.model, system:buildSystem(st), contents, signal:S.abort.signal,
+    const r=await callModel({ model:st.model, system:buildSystem(st), contents, signal:S.abort.signal,
       onText:t=>{ if(target){ target.text=t; updateStreaming(target.id,t); } } });
     if(target){ target.text=r.text; target.usage=r.usage; target.finish=r.finish; delete target.pending;
       if(!r.text.trim()){ z.messages.splice(z.messages.indexOf(target),1); S.error=`The GM returned no text (finish reason: ${r.finish||'unknown'}). Try again or switch models.`; } }
@@ -584,7 +634,7 @@ function renderHome(){
   const ch=S.characters, wo=S.worlds;
   const firstChar=ch[0];
   $('#main').innerHTML=`<div class="page"><h1>New story</h1><div class="sub">Pick your character, a genre version of them, and a world. The setup is frozen into the story so it caches cleanly.</div>
-  ${!S.settings.apiKey?`<div class="err">No Gemini API key yet. Add one in <a href="#" id="toSet" style="color:inherit">Settings</a> first.</div>`:''}
+  ${!S.settings.apiKey&&!S.settings.anthropicKey?`<div class="err">No API key yet. Add one in <a href="#" id="toSet" style="color:inherit">Settings</a> first.</div>`:''}
   ${!ch.length?`<div class="card">You don't have a character yet. <button id="toChars" class="primary" style="margin-left:8px">Create your character</button></div>`:''}
   <div class="card" style="max-width:720px">
     <label>Title</label><input id="ns_title" placeholder="e.g. Ashfall, Chapter One">
@@ -681,13 +731,25 @@ function renderSettings(){
     <div class="row" style="margin-top:8px"><input id="s_custom" placeholder="Add a model ID, e.g. gemini-4-neon-preview" class="grow"><button id="s_add">Add</button><button id="s_fetch">Fetch list from API</button></div>
     <div class="hint" id="s_fetchmsg">${s.fetchedModels.length?`${s.fetchedModels.length} models fetched from your key.`:'Fetching pulls every model your key can use, so new releases show up without updating this app.'}</div>
     <div class="row" style="gap:14px">
-      <div class="grow"><label>Thinking level</label><select id="s_think">${[['','Model default'],['low','Low'],['medium','Medium'],['high','High'],['extra_high','Extra high (Gemini 4)']].map(([v,l])=>`<option value="${v}" ${s.thinking===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="grow"><label>Thinking level</label><select id="s_think">${[['','Model default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high (Neon & Hydrogen only)']].map(([v,l])=>`<option value="${v}" ${s.thinking===v?'selected':''}>${l}</option>`).join('')}</select></div>
       <div class="grow"><label>Temperature</label><input id="s_temp" type="number" step="0.05" min="0" max="2" value="${s.temperature}"></div>
       <div class="grow"><label>Max output tokens</label><input id="s_max" type="number" step="256" min="256" value="${s.maxTokens}"></div>
     </div>
     <div class="hint">Thinking tokens are billed as output. If a model rejects a thinking level, set it back to Model default.</div>
     <label>Safety filter threshold</label><select id="s_safety">${[['','API default'],['BLOCK_ONLY_HIGH','Block only high'],['BLOCK_NONE','Block none'],['OFF','Off']].map(([v,l])=>`<option value="${v}" ${s.safety===v?'selected':''}>${l}</option>`).join('')}</select>
     <div class="hint">Applies to harassment, hate, sexual and dangerous-content categories. Google's own hard limits still apply.</div>
+  </div>
+  <div class="card" style="max-width:760px">
+    <label style="margin-top:0">Claude (Anthropic)</label>
+    <label>Anthropic API key</label><div class="row"><input id="c_key" type="password" value="${esc(s.anthropicKey||'')}" placeholder="sk-ant-…" class="grow"><button id="c_show" class="ghost">Show</button></div>
+    <div class="hint">From platform.claude.com → API keys. Sent only to api.anthropic.com, and never synced to Drive.</div>
+    <div class="row" style="gap:14px">
+      <div class="grow"><label>Effort</label><select id="c_effort">${[['','Model default (Opus: medium, Sonnet: high)'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']].map(([v,l])=>`<option value="${v}" ${(s.claudeEffort||'')===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="grow"><label>Max tokens (reply + thinking)</label><input id="c_max" type="number" step="1000" min="2000" value="${s.claudeMax||16000}"></div>
+      <div class="grow"><label>Cache lifetime</label><select id="c_ttl"><option value="1h" ${s.claudeTTL!=='5m'?'selected':''}>1 hour</option><option value="5m" ${s.claudeTTL==='5m'?'selected':''}>5 minutes</option></select></div>
+    </div>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="c_nothink" ${s.claudeNoThink?'checked':''}> Sonnet: skip thinking before replying (faster, cheaper; ignored above High effort). Opus always thinks.</label>
+    <div class="hint">Claude always thinks a little; lower effort means less thinking and lower cost. Temperature isn't used for Claude. With a 1-hour cache, each new turn costs a bit more to store but your story stays cached between slow turns; 5 minutes is cheaper if you reply quickly.</div>
   </div>
   <div class="card" style="max-width:760px" id="lookcard">
     <label style="margin-top:0">Appearance</label>
@@ -741,6 +803,12 @@ function renderSettings(){
   $('#lookcard').querySelectorAll('[data-look]').forEach(inp=>inp.oninput=()=>{ const k=inp.dataset.look; L[k]=+inp.value; $('#lv_'+k).textContent=inp.value+inp.dataset.u; applyLook(); save(); });
   $('#l_reset').onclick=()=>{ s.look={...DEFAULT_LOOK}; applyLook(); save(); renderSettings(); };
   $('#s_key').oninput=e=>{s.apiKey=e.target.value.trim();save();};
+  $('#c_key').oninput=e=>{ s.anthropicKey=e.target.value.trim(); save(); };
+  $('#c_show').onclick=()=>{ const i=$('#c_key'); i.type=i.type==='password'?'text':'password'; };
+  $('#c_effort').onchange=e=>{ s.claudeEffort=e.target.value; save(); };
+  $('#c_max').onchange=e=>{ s.claudeMax=+e.target.value; save(); };
+  $('#c_ttl').onchange=e=>{ s.claudeTTL=e.target.value; save(); };
+  $('#c_nothink').onchange=e=>{ s.claudeNoThink=e.target.checked; save(); };
   $('#s_show').onclick=()=>{const i=$('#s_key'); i.type=i.type==='password'?'text':'password';};
   $('#s_model').onchange=e=>{s.model=e.target.value;save();};
   $('#s_think').onchange=e=>{s.thinking=e.target.value;save();};
@@ -769,7 +837,7 @@ function renderSettings(){
   $('#y_now')&&($('#y_now').onclick=async()=>{ await syncNow(true); renderSettings(); });
   $('#y_off')&&($('#y_off').onclick=disconnectDrive);
   $('#s_export').onclick=async()=>{
-    const data={app:'gloam',version:1,exported:new Date().toISOString(),settings:{...s,apiKey:''},characters:S.characters,worlds:S.worlds,stories:S.stories};
+    const data={app:'gloam',version:1,exported:new Date().toISOString(),settings:{...s,apiKey:'',anthropicKey:''},characters:S.characters,worlds:S.worlds,stories:S.stories};
     download(`gloam-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data), 'application/json');
   };
   $('#s_import').onclick=()=>$('#s_file').click();
@@ -794,7 +862,7 @@ function openStory(id){ closeDrawers(); S.storyId=id; S.error=null; S.zeroView=f
 function tokLine(a){
   if(!a.usage) return a.stopped?`<div class="tok">stopped early · no usage reported</div>`:'';
   const u=a.usage, pct=u.prompt?Math.round(100*u.cached/u.prompt):0, c=costOf(u,a.model);
-  return `<div class="tok"><b>in</b> ${fmt(u.prompt)} · <b>cached</b> <span class="${pct>=50?'hit':(u.prompt>8000?'miss':'')}">${fmt(u.cached)} (${pct}%)</span> · <b>out</b> ${fmt(u.out)}${u.thoughts?` · <b>think</b> ${fmt(u.thoughts)}`:''} · ${c==null?'cost ?':money(c)} · ${esc(a.model)}${a.finish&&a.finish!=='STOP'?` · <span class="miss">${esc(a.finish)}</span>`:''}</div>`;
+  return `<div class="tok"><b>in</b> ${fmt(u.prompt)} · <b>cached</b> <span class="${pct>=50?'hit':(u.prompt>8000?'miss':'')}">${fmt(u.cached)} (${pct}%)</span> · <b>out</b> ${fmt(u.out)}${u.write?` · <b>cache write</b> ${fmt(u.write)}`:''}${u.thoughts?` · <b>think</b> ${fmt(u.thoughts)}`:''} · ${c==null?'cost ?':money(c)} · ${esc(a.model)}${a.finish&&a.finish!=='STOP'?` · <span class="miss">${esc(a.finish)}</span>`:''}</div>`;
 }
 function msgHTML(st,m,i){
   const a=m.alts[m.sel||0]||{text:''}; const name=st.snapshot.charName||'You';
@@ -1082,7 +1150,7 @@ window.addEventListener('beforeunload',e=>{ if(S.busy){ e.preventDefault(); e.re
    The API key is never synced. */
 const GOOGLE_CLIENT_ID = '';   // filled in once your Google Cloud client is set up
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-const SYNC_KEYS = ['model','thinking','temperature','maxTokens','safety','prices','customModels','fetchedModels','gm','look'];
+const SYNC_KEYS = ['model','thinking','temperature','maxTokens','safety','prices','customModels','fetchedModels','gm','look','claudeEffort','claudeMax','claudeTTL','claudeNoThink']; // never apiKey / anthropicKey
 const SY = { state:null, token:null, exp:0, client:null, waiters:[], running:false, again:false, timer:null, status:'', err:'' };
 const clientId = ()=> (SY.state?.clientId || GOOGLE_CLIENT_ID || '').trim();
 const syncOn = ()=> !!(SY.state?.connected && clientId());
@@ -1259,7 +1327,7 @@ async function load(){
   renderSyncBadge();
   if(syncOn()){ loadGIS().catch(()=>{}); syncNow(false); setInterval(()=>{ if(haveToken()) syncNow(false); else renderSyncBadge(); }, 5*60*1000); }
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && syncOn()) syncNow(false); });
-  if(!S.settings.apiKey) go('settings'); else if(S.stories.length){ openStory([...S.stories].sort((a,b)=>b.updated-a.updated)[0].id); } else go('home');
+  if(!S.settings.apiKey && !S.settings.anthropicKey) go('settings'); else if(S.stories.length){ openStory([...S.stories].sort((a,b)=>b.updated-a.updated)[0].id); } else go('home');
 })();
 </script>
 </body>
