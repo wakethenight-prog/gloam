@@ -99,6 +99,19 @@ main{min-width:0;min-height:0;display:flex;flex-direction:column}
 .plan{border-color:rgba(201,164,106,.45)}
 .plan textarea{font-size:14px}
 .themeopt.on{border-color:var(--accent);color:var(--accent)}
+.fold{margin-top:2px}
+.fold .fh{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 8px;border-radius:7px;cursor:pointer;color:var(--text);font-size:13px;user-select:none}
+.fold .fh:hover{background:var(--panel2)}
+.fold .fh .car{width:12px;color:var(--faint);font-size:10px}
+.fold .fh .cnt{color:var(--faint);font-size:11px}
+.fold .fh .fm{margin-left:auto;opacity:0;padding:0 6px;border:none;background:transparent;color:var(--faint)}
+.fold .fh:hover .fm{opacity:1}
+@media (hover:none){ .fold .fh .fm{opacity:1} }
+.fold .fb{padding-left:12px;border-left:1px solid var(--line);margin-left:13px}
+.fold.closed .fb{display:none}
+.drop{background:rgba(201,164,106,.16)!important;outline:1px dashed var(--accent)}
+.unfiled-h{padding:10px 8px 4px;color:var(--faint);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px}
+.storylist .s[draggable=true]{cursor:pointer}
 .navfoot{padding:10px;border-top:1px solid var(--line)}
 .navfoot button{width:100%;text-align:left;background:transparent;border:none;color:var(--dim);font-size:12.5px}
 .navfoot button:hover{color:var(--text);background:var(--panel2)}
@@ -182,7 +195,8 @@ aside textarea{font-size:13px;min-height:90px}
       <button data-view="worlds">Worlds</button>
       <button data-view="settings">Settings</button>
     </div>
-    <div class="navhead">Stories</div>
+    <div class="navhead">Stories<span><button class="ghost" id="newFolder" title="New folder" style="padding:2px 7px;font-size:12px">＋ Folder</button></span></div>
+    <div style="padding:0 10px 6px"><input id="navFilter" placeholder="Filter stories…" style="padding:5px 8px;font-size:12.5px"></div>
     <div class="storylist" id="storylist"></div>
     <div class="navfoot"><button id="syncBtn" style="display:none"></button><button id="themeBtn" title="Switch theme">◐ Dark</button></div>
   </nav>
@@ -617,11 +631,90 @@ function cacheWarn(what){
 }
 
 /* ================= rendering: nav ================= */
+/* ================= folders =================
+   One synced record: {id:'folders', list:[{id,name}], deleted:[ids], updated}.
+   A story's folder is st.folder (a folder id); unknown ids count as unfiled. */
+function folderRec(){ return S.folders || (S.folders={k:'folders', id:'folders', list:[], deleted:[], updated:0}); }
+const folderList = ()=> [...folderRec().list].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+const folderOf = st => folderRec().list.some(f=>f.id===st.folder) ? st.folder : '';
+async function saveFolders(){ const f=folderRec(); f.updated=Date.now(); await DB.put('kv',f); scheduleSync(); }
+function collapsed(){ try{ return new Set(JSON.parse(localStorage.getItem('gloam-collapsed')||'[]')); }catch(e){ return new Set(); } }
+function setCollapsed(set){ try{ localStorage.setItem('gloam-collapsed', JSON.stringify([...set])); }catch(e){} }
+function newFolder(){
+  return new Promise(res=>{
+    $('#mbox').innerHTML=`<h2>New folder</h2><label>Name</label><input id="nf_name" placeholder="e.g. Ashfall campaign">
+      <div class="row" style="margin-top:16px"><button class="primary" id="nf_ok">Create</button><button class="ghost" id="nf_cancel">Cancel</button></div>`;
+    $('#modal').classList.add('open'); setTimeout(()=>$('#nf_name').focus(),30);
+    let done=false; const finish=v=>{ if(done) return; done=true; $('#modal').classList.remove('open'); res(v); };
+    const ok=async()=>{ const name=$('#nf_name').value.trim(); if(!name) return; const f={id:uid(), name}; folderRec().list.push(f); await saveFolders(); renderNav(); finish(f.id); };
+    $('#nf_ok').onclick=ok; $('#nf_name').onkeydown=e=>{ if(e.key==='Enter') ok(); };
+    $('#nf_cancel').onclick=()=>finish(null);
+    const obs=new MutationObserver(()=>{ if(!$('#modal').classList.contains('open')){ obs.disconnect(); finish(null); } });
+    obs.observe($('#modal'),{attributes:true,attributeFilter:['class']});
+  });
+}
+async function moveStory(st, folderId){
+  if((st.folder||'')===(folderId||'')) return;
+  st.folder=folderId||''; await saveStory(st);
+  if(folderId){ const c=collapsed(); c.delete(folderId); setCollapsed(c); }
+  renderNav(); if(S.view==='story' && st.id===S.storyId) renderSide();
+}
+function folderMenu(fid){
+  const f=folderRec().list.find(x=>x.id===fid); if(!f) return;
+  const n=S.stories.filter(s=>folderOf(s)===fid).length;
+  $('#mbox').innerHTML=`<h2>Folder</h2><div class="hint">${n} stor${n===1?'y':'ies'} inside.</div>
+    <label>Name</label><input id="fm_name" value="${esc(f.name)}">
+    <div class="row" style="margin-top:16px"><button class="primary" id="fm_save">Save</button><button class="ghost" id="fm_cancel">Cancel</button><span class="grow"></span><button class="ghost danger" id="fm_del">Delete folder</button></div>
+    <div class="hint" style="margin-top:10px">Deleting a folder only removes the folder. Its stories move to Unfiled.</div>`;
+  $('#modal').classList.add('open'); setTimeout(()=>$('#fm_name').select(),30);
+  const close=()=>$('#modal').classList.remove('open');
+  $('#fm_cancel').onclick=close;
+  const save=async()=>{ const v=$('#fm_name').value.trim(); if(v && v!==f.name){ f.name=v; await saveFolders(); renderNav(); if(S.view==='story') renderSide(); } close(); };
+  $('#fm_save').onclick=save; $('#fm_name').onkeydown=e=>{ if(e.key==='Enter') save(); };
+  $('#fm_del').onclick=async()=>{
+    for(const st of S.stories.filter(s=>s.folder===fid)){ st.folder=''; await saveStory(st); }
+    const r=folderRec(); r.list=r.list.filter(x=>x.id!==fid); r.deleted=[...new Set([...(r.deleted||[]), fid])];
+    await saveFolders(); close(); renderNav(); if(S.view==='story') renderSide(); toast(`Folder "${f.name}" removed. Its stories are in Unfiled.`);
+  };
+}
+function storyRow(s){
+  return `<div class="s ${S.view==='story'&&s.id===S.storyId?'on':''}" data-id="${s.id}" draggable="true">${esc(s.title||'Untitled')}${s.phase==='zero'?' <span class="tag">· Session Zero</span>':''}<small>${esc(s.snapshot.charName||'')}${s.snapshot.variantName?' · '+esc(s.snapshot.variantName):''} · ${s.messages.length} msgs</small></div>`;
+}
 function renderNav(){
   document.querySelectorAll('.navbtns button').forEach(b=>b.classList.toggle('on', S.view===b.dataset.view));
-  const list=[...S.stories].sort((a,b)=>b.updated-a.updated);
-  $('#storylist').innerHTML = list.length? list.map(s=>`<div class="s ${S.view==='story'&&s.id===S.storyId?'on':''}" data-id="${s.id}">${esc(s.title||'Untitled')}${s.phase==='zero'?' <span class="tag">· Session Zero</span>':''}<small>${esc(s.snapshot.charName||'')}${s.snapshot.variantName?' · '+esc(s.snapshot.variantName):''} · ${s.messages.length} msgs</small></div>`).join('') : `<div class="hint" style="padding:6px 9px">No stories yet.</div>`;
-  $('#storylist').querySelectorAll('.s').forEach(el=>el.onclick=()=>openStory(el.dataset.id));
+  const q=($('#navFilter')?.value||'').trim().toLowerCase();
+  const match=s=>!q || (s.title||'').toLowerCase().includes(q) || (s.snapshot.charName||'').toLowerCase().includes(q);
+  const list=[...S.stories].sort((a,b)=>b.updated-a.updated).filter(match);
+  const shut=collapsed(); const active=story();
+  const folders=folderList();
+  let html=folders.map(f=>{
+    const items=list.filter(s=>folderOf(s)===f.id);
+    if(q && !items.length && !f.name.toLowerCase().includes(q)) return '';
+    const closed = !q && shut.has(f.id) && !(active && folderOf(active)===f.id && S.view==='story');
+    return `<div class="fold ${closed?'closed':''}" data-fid="${f.id}"><div class="fh" data-fid="${f.id}"><span class="car">${closed?'▸':'▾'}</span><span>📁 ${esc(f.name)}</span><span class="cnt">${S.stories.filter(s=>folderOf(s)===f.id).length}</span><button class="fm" data-fm="${f.id}" title="Rename or delete">⋯</button></div>
+      <div class="fb">${items.map(storyRow).join('') || `<div class="hint" style="padding:4px 8px">${window.matchMedia('(hover:none)').matches?'Empty. Use the Folder menu in a story\'s panel to add one.':'Empty. Drag a story here.'}</div>`}</div></div>`;
+  }).join('');
+  const unf=list.filter(s=>!folderOf(s));
+  if(folders.length && (unf.length || !q)) html+=`<div class="unfiled-h" data-fid="">Unfiled</div>`;
+  html+=unf.map(storyRow).join('');
+  if(!S.stories.length) html=`<div class="hint" style="padding:6px 9px">No stories yet.</div>`;
+  else if(!html.trim()) html=`<div class="hint" style="padding:6px 9px">No matches.</div>`;
+  const box=$('#storylist'); box.innerHTML=html;
+  box.querySelectorAll('.s').forEach(el=>{
+    el.onclick=()=>openStory(el.dataset.id);
+    el.ondragstart=e=>{ e.dataTransfer.setData('text/gloam-story', el.dataset.id); e.dataTransfer.effectAllowed='move'; };
+  });
+  box.querySelectorAll('.fh').forEach(h=>h.onclick=e=>{
+    if(e.target.closest('[data-fm]')) return;
+    const c=collapsed(); const id=h.dataset.fid; c.has(id)?c.delete(id):c.add(id); setCollapsed(c); renderNav();
+  });
+  box.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>folderMenu(b.dataset.fm));
+  // drop targets: folder headers/bodies, and the Unfiled label
+  box.querySelectorAll('.fold, .unfiled-h').forEach(t=>{
+    t.ondragover=e=>{ if([...e.dataTransfer.types].includes('text/gloam-story')){ e.preventDefault(); t.classList.add('drop'); } };
+    t.ondragleave=e=>{ if(!t.contains(e.relatedTarget)) t.classList.remove('drop'); };
+    t.ondrop=e=>{ e.preventDefault(); t.classList.remove('drop'); const st=S.stories.find(x=>x.id===e.dataTransfer.getData('text/gloam-story')); if(st) moveStory(st, t.dataset.fid||''); };
+  });
 }
 const isPhone=()=>window.matchMedia('(max-width:820px)').matches;
 function toggleSide(){ if(isPhone()){ document.body.classList.remove('nav-open'); document.body.classList.toggle('side-open'); } else $('#app').classList.toggle('with-side'); }
@@ -1015,6 +1108,14 @@ async function msgAction(i, act){
 }
 
 /* ================= side panel ================= */
+function folderPicker(st){
+  const cur=folderOf(st);
+  return `<select id="p_folder"><option value="">Unfiled</option>${folderList().map(f=>`<option value="${f.id}" ${f.id===cur?'selected':''}>${esc(f.name)}</option>`).join('')}<option value="__new">＋ New folder…</option></select>`;
+}
+function bindFolderPicker(st){
+  const sel=$('#p_folder'); if(!sel) return;
+  sel.onchange=async()=>{ let v=sel.value; if(v==='__new'){ v=await newFolder(); if(!v){ sel.value=folderOf(st); return; } } await moveStory(st, v); };
+}
 function renderSide(){
   const st=story(); if(!st||S.view!=='story'){ $('#side').innerHTML=''; return; }
   const t=storyTotals(st); const hit=t.prompt?t.cached/t.prompt:0;
@@ -1036,9 +1137,11 @@ function renderSide(){
     $('#side').innerHTML=`<h4>Model</h4><select id="p_model">${modelOptions(st.model)}</select>
     <div class="hint" style="margin-top:6px">${st.phase!=='zero'?'Check-ins send the story so far, so the GM knows what has happened. That part reuses the cache.':'Session Zero chat is not sent during the story. Only the plan you lock in is.'}</div>
     ${statsHTML}
+    <h4>Folder</h4>${folderPicker(st)}
     <h4>Story</h4><div class="row" style="flex-wrap:wrap"><button id="p_setup">Setup & rules</button><button id="p_rename" class="ghost">Rename</button><button id="p_del" class="ghost danger">Delete</button></div>`;
     $('#p_model').onchange=async e=>{ st.model=e.target.value; await saveStory(st); };
     $('#p_setup').onclick=()=>openSetup(st);
+    bindFolderPicker(st);
     $('#p_rename').onclick=async()=>{ const v=prompt('Story title',st.title); if(v){ st.title=v.trim(); await saveStory(st); renderNav(); renderStory(); } };
     $('#p_del').onclick=async()=>{ if(!confirm(`Delete "${st.title}" permanently?`))return; S.stories=S.stories.filter(x=>x!==st); await delRec('stories',st.id); go('home'); };
     return;
@@ -1046,6 +1149,7 @@ function renderSide(){
   $('#side').innerHTML=`
   <h4>Model</h4><select id="p_model">${modelOptions(st.model)}</select>
   <button id="p_checkin" style="width:100%;margin-top:10px">Check in with the GM (out of character)</button>
+  <h4>Folder</h4>${folderPicker(st)}
   <h4>${esc(name)} — current state</h4>
   <textarea id="p_state" placeholder="Injuries, inventory, money, who she trusts, what she's hiding… Sent fresh every turn at the end of the prompt, so editing it never breaks the cache.">${esc(st.state)}</textarea>
   <h4>Director's note</h4>
@@ -1067,6 +1171,7 @@ function renderSide(){
   $('#p_md').onclick=()=>{ const out=`# ${st.title}\n\n`+st.messages.map(m=>m.role==='model'?textOf(m):`> **${name}:** ${textOf(m).replace(/\n/g,'\n> ')}`).join('\n\n---\n\n'); download(st.title.replace(/[^\w\- ]+/g,'')+'.md',out,'text/markdown'); };
   $('#p_setup').onclick=()=>openSetup(st);
   $('#p_checkin').onclick=openCheckin;
+  bindFolderPicker(st);
 }
 function openSetup(st){
   const sn=st.snapshot;
@@ -1124,6 +1229,8 @@ $('#q').onkeydown=e=>{
 $('#closeSearch').onclick=closeSearch;
 $('#menuBtn').onclick=()=>{ document.body.classList.remove('side-open'); document.body.classList.toggle('nav-open'); };
 $('#scrim').onclick=closeDrawers;
+$('#newFolder').onclick=()=>newFolder();
+$('#navFilter').oninput=()=>renderNav();
 // Touch screens have no hover: tap a message to show its actions.
 $('#main').addEventListener('click',e=>{
   if(!window.matchMedia('(hover:none)').matches) return;
@@ -1235,6 +1342,7 @@ async function syncNow(interactive){
     const local={};
     for(const store of ['characters','worlds','stories']) for(const rec of await DB.all(store)) local[`${store}-${rec.id}.json`]={store, rec};
     local['settings.json']={store:'settings', rec:syncableSettings()};
+    { const f=folderRec(); local['folders.json']={store:'folders', rec:{id:'folders', list:f.list, deleted:f.deleted||[], updated:f.updated||0}}; }
     const names=new Set([...Object.keys(local), ...Object.keys(remote)]);
     for(const name of names){
       const L=local[name], R=remote[name], base=files[name]?.updated||0;
@@ -1243,6 +1351,16 @@ async function syncNow(interactive){
       // never touch the story that is being written right now
       if(store==='stories' && S.busy && L && L.rec.id===S.storyId){ SY.again=true; continue; }
       if(L && R && lu===ru){ files[name]={fileId:R.id, updated:ru}; continue; }
+      // both devices changed folders since the last sync: merge them instead of letting one side win
+      if(store==='folders' && L && R && lu>base && ru>base && base>0){
+        const theirs=await driveGet(R.id); const mine=folderRec();
+        const del=new Set([...(mine.deleted||[]), ...(theirs.deleted||[])]);
+        const byId=new Map(); for(const f of [...(theirs.list||[]), ...mine.list]) byId.set(f.id,f);
+        mine.list=[...byId.values()].filter(f=>!del.has(f.id)); mine.deleted=[...del]; mine.updated=Date.now();
+        await DB.put('kv',mine);
+        const id=await driveUpload(name, R.id, {id:'folders', list:mine.list, deleted:mine.deleted, updated:mine.updated});
+        files[name]={fileId:id, updated:mine.updated}; changed.other=true; continue;
+      }
       if(L && (!R || lu>ru)){
         // both sides changed a story since the last sync: keep the other device's version and save ours as a copy
         if(R && store==='stories' && lu>base && ru>base && base>0 && !L.rec.deleted){
@@ -1256,6 +1374,10 @@ async function syncNow(interactive){
       const theirs=await driveGet(R.id);
       if(L && store==='stories' && lu>base && base>0 && !theirs.deleted && !L.rec.deleted){
         await keepConflictCopy(L.rec, theirs); changed.stories.add(L.rec.id); changed.other=true;
+      } else if(store==='folders'){
+        const mine=folderRec(); const del=new Set([...(mine.deleted||[]), ...(theirs.deleted||[])]);
+        mine.list=(theirs.list||[]).filter(f=>!del.has(f.id)); mine.deleted=[...del]; mine.updated=theirs.updated||ru;
+        await DB.put('kv',mine); changed.other=true;
       } else if(store==='settings'){
         for(const k of SYNC_KEYS) if(theirs[k]!==undefined) S.settings[k]=theirs[k];
         S.settings.updated=theirs.updated; await DB.put('kv',S.settings); applyLook(); changed.settings=true;
@@ -1315,6 +1437,7 @@ async function load(){
   for(const [id,p] of Object.entries(DEFAULT_PRICES)) if(!S.settings.prices[id]) S.settings.prices[id]={...p};
   const live=a=>a.filter(x=>!x.deleted);
   S.characters=live(await DB.all('characters')); S.worlds=live(await DB.all('worlds')); S.stories=live(await DB.all('stories'));
+  S.folders=Object.assign({k:'folders', id:'folders', list:[], deleted:[], updated:0}, kv.find(x=>x.k==='folders')||{});
   SY.state=Object.assign({k:'sync', connected:false, clientId:'', files:{}, lastSync:0}, kv.find(x=>x.k==='sync')||{});
   // clean up any reply left half-written by a closed tab
   for(const st of S.stories){ let dirty=false; for(const m of st.messages) for(const a of m.alts) if(a.pending){ delete a.pending; a.stopped=true; dirty=true; } if(dirty) await DB.put('stories',st); }
