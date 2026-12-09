@@ -106,7 +106,7 @@ main{min-width:0;min-height:0;display:flex;flex-direction:column}
 .fold .fh .cnt{color:var(--faint);font-size:11px}
 .fold .fh .fm{margin-left:auto;opacity:0;padding:0 6px;border:none;background:transparent;color:var(--faint)}
 .fold .fh:hover .fm{opacity:1}
-@media (hover:none){ .fold .fh .fm{opacity:1} }
+@media (hover:none){ .fold .fh .fm{opacity:1} .fold .fh{padding:11px 6px 11px 8px;font-size:14px} .fold .fh .car{font-size:12px;width:14px} }
 .fold .fb{padding-left:12px;border-left:1px solid var(--line);margin-left:13px}
 .fold.closed .fb{display:none}
 .drop{background:rgba(201,164,106,.16)!important;outline:1px dashed var(--accent)}
@@ -195,7 +195,7 @@ aside textarea{font-size:13px;min-height:90px}
       <button data-view="worlds">Worlds</button>
       <button data-view="settings">Settings</button>
     </div>
-    <div class="navhead">Stories<span><button class="ghost" id="newFolder" title="New folder" style="padding:2px 7px;font-size:12px">＋ Folder</button></span></div>
+    <div class="navhead">Stories<span><button class="ghost" id="foldAll" title="Collapse or expand all folders" style="padding:2px 7px;font-size:12px">⇕</button><button class="ghost" id="newFolder" title="New folder" style="padding:2px 7px;font-size:12px">＋ Folder</button></span></div>
     <div style="padding:0 10px 6px"><input id="navFilter" placeholder="Filter stories…" style="padding:5px 8px;font-size:12.5px"></div>
     <div class="storylist" id="storylist"></div>
     <div class="navfoot"><button id="syncBtn" style="display:none"></button><button id="themeBtn" title="Switch theme">◐ Dark</button></div>
@@ -690,12 +690,13 @@ function renderNav(){
   let html=folders.map(f=>{
     const items=list.filter(s=>folderOf(s)===f.id);
     if(q && !items.length && !f.name.toLowerCase().includes(q)) return '';
-    const closed = !q && shut.has(f.id) && !(active && folderOf(active)===f.id && S.view==='story');
+    const closed = !q && shut.has(f.id);
     return `<div class="fold ${closed?'closed':''}" data-fid="${f.id}"><div class="fh" data-fid="${f.id}"><span class="car">${closed?'▸':'▾'}</span><span>📁 ${esc(f.name)}</span><span class="cnt">${S.stories.filter(s=>folderOf(s)===f.id).length}</span><button class="fm" data-fm="${f.id}" title="Rename or delete">⋯</button></div>
       <div class="fb">${items.map(storyRow).join('') || `<div class="hint" style="padding:4px 8px">${window.matchMedia('(hover:none)').matches?'Empty. Use the Folder menu in a story\'s panel to add one.':'Empty. Drag a story here.'}</div>`}</div></div>`;
   }).join('');
   const unf=list.filter(s=>!folderOf(s));
-  if(folders.length && (unf.length || !q)) html+=`<div class="unfiled-h" data-fid="">Unfiled</div>`;
+  // with no unfiled stories the label only matters as a drop target, which touch screens can't use
+  if(folders.length && (unf.length || (!q && !window.matchMedia('(hover:none)').matches))) html+=`<div class="unfiled-h" data-fid="">Unfiled</div>`;
   html+=unf.map(storyRow).join('');
   if(!S.stories.length) html=`<div class="hint" style="padding:6px 9px">No stories yet.</div>`;
   else if(!html.trim()) html=`<div class="hint" style="padding:6px 9px">No matches.</div>`;
@@ -950,7 +951,8 @@ const ICON={
   search:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   side:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>',
 };
-function openStory(id){ closeDrawers(); S.storyId=id; S.error=null; S.zeroView=false; S.view='story'; $('#app').classList.add('with-side'); closeSearch(); renderNav(); renderStory(); renderSide(); requestAnimationFrame(()=>{const sc=$('#scroll'); if(sc) sc.scrollTop=sc.scrollHeight;}); }
+function openStory(id){ closeDrawers(); S.storyId=id;
+  { const st=S.stories.find(x=>x.id===id); const f=st&&folderOf(st); if(f){ const c=collapsed(); if(c.delete(f)) setCollapsed(c); } } S.error=null; S.zeroView=false; S.view='story'; $('#app').classList.add('with-side'); closeSearch(); renderNav(); renderStory(); renderSide(); requestAnimationFrame(()=>{const sc=$('#scroll'); if(sc) sc.scrollTop=sc.scrollHeight;}); }
 
 function tokLine(a){
   if(!a.usage) return a.stopped?`<div class="tok">stopped early · no usage reported</div>`:'';
@@ -1230,6 +1232,7 @@ $('#closeSearch').onclick=closeSearch;
 $('#menuBtn').onclick=()=>{ document.body.classList.remove('side-open'); document.body.classList.toggle('nav-open'); };
 $('#scrim').onclick=closeDrawers;
 $('#newFolder').onclick=()=>newFolder();
+$('#foldAll').onclick=()=>{ const ids=folderRec().list.map(f=>f.id); const c=collapsed(); const allShut=ids.length&&ids.every(id=>c.has(id)); setCollapsed(allShut?new Set():new Set(ids)); renderNav(); };
 $('#navFilter').oninput=()=>renderNav();
 // Touch screens have no hover: tap a message to show its actions.
 $('#main').addEventListener('click',e=>{
