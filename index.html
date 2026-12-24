@@ -394,7 +394,8 @@ function storyTotals(st){
 // Order: [frozen system: GM rules + world + character] → [append-only history] → [volatile tail on the LAST user turn only]
 function buildSystem(st){
   const sn=st.snapshot; const name=sn.charName||'the player character';
-  let s=(sn.gm||'').replaceAll('{{char}}',name);
+  const sp=(S.settings.systemPrompt||'').trim().replaceAll('{{char}}',name);
+  let s=(sp?`# STANDING INSTRUCTIONS FROM THE PLAYER (follow these in every story)\n${sp}\n\n`:'')+(sn.gm||'').replaceAll('{{char}}',name);
   if(sn.worldText) s+=`\n\n# WORLD: ${sn.worldName||''}\n${sn.worldText}`;
   s+=`\n\n# PLAYER CHARACTER: ${name}\n## Core (always true)\n${sn.core||'(none)'}`;
   if(sn.variantText) s+=`\n## This story's version${sn.variantName?' — '+sn.variantName:''}\n${sn.variantText}`;
@@ -868,6 +869,11 @@ function renderSettings(){
     <div class="hint">Gemini 4 prices are prefilled from third-party reports and may be off. Check Google's pricing page and correct them here. Blank = cost not shown.</div>
   </div>
   <div class="card" style="max-width:760px">
+    <label style="margin-top:0">System prompt (every story)</label>
+    <textarea id="s_sys" rows="9" placeholder="Instructions the model should always follow, in every story and on every model. For example: how you like prose written, things to always or never do, formatting.">${esc(s.systemPrompt||'')}</textarea>
+    <div class="hint">Sent at the very top of every request, for Gemini and Claude, in play, Session Zero and check-ins. Applies to existing stories too, starting with their next turn. <code>{{char}}</code> becomes the story's character name. Editing this means each story's next turn can't reuse the cache, once. Synced to your other devices.</div>
+  </div>
+  <div class="card" style="max-width:760px">
     <label style="margin-top:0">Default narrator rules (for new stories)</label>
     <textarea id="s_gm" rows="16">${esc(s.gm)}</textarea>
     <div class="row" style="margin-top:8px"><span class="hint grow"><code>{{char}}</code> becomes your character's name.</span><button id="s_gmreset" class="ghost">Reset to default</button></div>
@@ -910,6 +916,7 @@ function renderSettings(){
   $('#s_max').onchange=e=>{s.maxTokens=+e.target.value;save();};
   $('#s_safety').onchange=e=>{s.safety=e.target.value;save();};
   $('#s_gm').oninput=e=>{s.gm=e.target.value;save();};
+  $('#s_sys').oninput=e=>{s.systemPrompt=e.target.value;save();};
   $('#s_gmreset').onclick=()=>{ if(confirm('Reset narrator rules to the default?')){ s.gm=DEFAULT_GM; save(); renderSettings(); } };
   $('#s_add').onclick=()=>{ const v=$('#s_custom').value.trim().replace(/^models\//,''); if(!v)return; if(!s.customModels.includes(v)) s.customModels.push(v); save(); renderSettings(); };
   $('#s_fetch').onclick=async()=>{
@@ -1260,7 +1267,7 @@ window.addEventListener('beforeunload',e=>{ if(S.busy){ e.preventDefault(); e.re
    The API key is never synced. */
 const GOOGLE_CLIENT_ID = '';   // filled in once your Google Cloud client is set up
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-const SYNC_KEYS = ['model','thinking','temperature','maxTokens','safety','prices','customModels','fetchedModels','gm','look','claudeEffort','claudeMax','claudeTTL','claudeNoThink']; // never apiKey / anthropicKey
+const SYNC_KEYS = ['model','thinking','temperature','maxTokens','safety','prices','customModels','fetchedModels','gm','look','claudeEffort','claudeMax','claudeTTL','claudeNoThink','systemPrompt']; // never apiKey / anthropicKey
 const SY = { state:null, token:null, exp:0, client:null, waiters:[], running:false, again:false, timer:null, status:'', err:'' };
 const clientId = ()=> (SY.state?.clientId || GOOGLE_CLIENT_ID || '').trim();
 const syncOn = ()=> !!(SY.state?.connected && clientId());
